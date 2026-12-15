@@ -13,6 +13,7 @@ import {
   Validators,
   FormArray,
   ReactiveFormsModule,
+  AbstractControl,
 } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { SharedModule } from '../../../shared/shared.module';
@@ -131,6 +132,23 @@ export class Wizard implements OnInit {
       this.isEdit = true;
       this.loadChatbot(this.publicKey);
     }
+
+    const control = this.wizardForm.get('sitioWeb');
+
+    control?.valueChanges.subscribe(value => {
+      if (!value) return;
+
+      let url = value.trim();
+
+      // Si ya tiene http o https, NO hacemos nada
+      if (/^https?:\/\//i.test(url)) return;
+
+      // Si empieza con www. o es solo dominio
+      if (/^(www\.)?[a-z0-9-]+(\.[a-z]{2,})+$/i.test(url)) {
+        url = 'https://www.' + url.replace(/^www\./i, '');
+        control.setValue(url, { emitEvent: false });
+      }
+    });
   }
 
   loadChatbot(publicKey: string): void {
@@ -185,6 +203,18 @@ export class Wizard implements OnInit {
 
   // ==================== INICIALIZACIÓN ====================
 
+ sitioWebValidator() {
+  return (control: AbstractControl) => {
+    if (!control.value) return null;
+
+    const url = control.value.trim();
+
+    const regex = /^(https?:\/\/)(www\.)?[a-z0-9-]+(\.[a-z]{2,})+$/i;
+
+    return regex.test(url) ? null : { sitioWebInvalido: true };
+  };
+}
+
   
   getNameAgent(): void {
     if (!this.slug) return;
@@ -213,7 +243,7 @@ export class Wizard implements OnInit {
       idioma: ['es', Validators.required],
       avatar: [null],
       nombreEmpresa: ['', Validators.required],
-      sitioWeb: [''],
+      sitioWeb: ['', [this.sitioWebValidator()]],
       descripcionEmpresa: [''],
       horarioAtencion: [''],
       informacionAdicional: [''],

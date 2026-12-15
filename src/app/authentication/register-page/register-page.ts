@@ -60,7 +60,7 @@ export class RegisterPage {
     this.authService.register(this.registerForm.value).subscribe({
       next: (response) => {
         console.log('Usuario registrado:', response);
-        this.router.navigate(['/dashboards/sales']); // redirige donde desees
+        this.router.navigate(['/dashboards']); // redirige donde desees
         this.toastr.success('login successful', 'Kaica', {
             timeOut: 3000,
             positionClass: 'toast-top-right',

@@ -81,8 +81,12 @@ export class ViewAgent {
     window.location.href = `/agents/detalle/${slug}`;
   }
 
-  goToCreateAgent() {
-    this.router.navigate(['/agentes/crear']);
+  goToCreateAgent(slug?: string) {
+    if (!slug) {
+      console.warn('Agente sin slug, no puedo navegar.');
+      return;
+    }
+    this.router.navigate(['/agents/', slug, 'wizard']);
   }
 
   

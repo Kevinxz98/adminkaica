@@ -77,6 +77,7 @@ export class ViewService {
         servicios.map((item) => ({
           Id: item.id,
           productName: item.name,
+          slug: item.slug,
           Image: `https://backend.kaica.co/public/storage/${item.image}`,
           price: `$${item.price_monthly}`,
           Status: item.status == 'active' ? 'Publicado' : 'No Publicado',

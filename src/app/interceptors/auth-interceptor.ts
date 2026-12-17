@@ -15,7 +15,8 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((err) => {
       if (err.status === 401) {
         localStorage.removeItem('auth_token');
-        router.navigate(['/login']);
+        localStorage.removeItem('last_activity');
+        router.navigate(['/auth/login']);
       }
       return throwError(() => err);
     })

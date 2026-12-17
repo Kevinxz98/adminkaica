@@ -3,6 +3,10 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, BehaviorSubject, tap } from 'rxjs';
 import { of } from 'rxjs';
 
+/** Tiempo sin actividad tras el cual se cierra la sesión: 2 horas. */
+export const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+export const LAST_ACTIVITY_KEY = 'last_activity';
+
 interface RegisterData {
   name: string;
   email: string;
@@ -92,10 +96,7 @@ export class Auth {
     this.sessionChecked = false;
     const headers = this.getAuthHeaders();
     return this.http.post(`${this.apiUrl}/logout`, {}, { headers }).pipe(
-      tap(() => {
-        localStorage.removeItem(this.tokenKey);
-        this.currentUserSubject.next(null);
-      })
+      tap(() => this.clearSession())
     );
   }
 
@@ -119,6 +120,7 @@ export class Auth {
 
   private handleAuthResponse(response: AuthResponse) {
     localStorage.setItem(this.tokenKey, response.token);
+    this.touchActivity();
     this.currentUserSubject.next(response.user);
   }
 
@@ -126,9 +128,41 @@ export class Auth {
     return !!localStorage.getItem(this.tokenKey);
   }
 
+  /** true si hay token y la sesión no ha caducado por inactividad. */
   isAuthenticated(): boolean {
-    const token = localStorage.getItem('auth_token');
-    return !!token; 
+    if (!localStorage.getItem(this.tokenKey)) return false;
+    if (this.isIdleExpired()) {
+      this.clearSession();
+      return false;
+    }
+    return true;
+  }
+
+  // ==================== INACTIVIDAD ====================
+
+  /** Registra "ahora" como última actividad (compartido entre pestañas). */
+  touchActivity(): void {
+    localStorage.setItem(LAST_ACTIVITY_KEY, Date.now().toString());
+  }
+
+  /** true si hay sesión y pasaron más de IDLE_TIMEOUT_MS sin actividad. */
+  isIdleExpired(): boolean {
+    if (!localStorage.getItem(this.tokenKey)) return false;
+    const last = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+    if (!last) {
+      // Sesiones abiertas antes de esta función: empiezan a contar desde ahora.
+      this.touchActivity();
+      return false;
+    }
+    return Date.now() - last > IDLE_TIMEOUT_MS;
+  }
+
+  /** Borra la sesión local sin llamar al backend. */
+  clearSession(): void {
+    localStorage.removeItem(this.tokenKey);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+    this.sessionChecked = false;
+    this.currentUserSubject.next(null);
   }
 
   checkSession() {

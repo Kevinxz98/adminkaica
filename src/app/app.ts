@@ -4,6 +4,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { RouterOutlet } from '@angular/router';
 import { SharedModule } from './shared/shared.module';
 import { AppStateService } from './shared/services/app-state.service';
+import { SessionIdleService } from './shared/services/session-idle.service';
 
 
 @Component({
@@ -27,8 +28,9 @@ export class App {
       this.isSpinner = false;
     },1000)
   }
-  constructor(private appState : AppStateService){
+  constructor(private appState : AppStateService, sessionIdle: SessionIdleService){
     this.appState.updateState();
+    sessionIdle.start();
   }
   @ViewChild('progress', { static: false }) progressRef!: ElementRef;
 

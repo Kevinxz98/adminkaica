@@ -7,10 +7,15 @@ export const routesGuard: CanActivateFn = (route, state) => {
  const authService = inject(Auth);
   const router = inject(Router);
 
+  // Sin token o caducada por inactividad: directo al login.
+  if (!authService.isAuthenticated()) {
+    return router.createUrlTree(['/auth/login']);
+  }
+
   return authService.checkSession().pipe(
     map(() => true), // sesión válida
     catchError(() => {
-      localStorage.removeItem('auth_token');
+      authService.clearSession();
       router.navigate(['/auth/login']);
       return of(false);
     })

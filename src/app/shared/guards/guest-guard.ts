@@ -1,22 +1,16 @@
-import { CanActivateFn } from '@angular/router';
-import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
 import { Auth } from '../services/auth.service';
 
-@Injectable({
-  providedIn: 'root',
-})
+/**
+ * Para pantallas de invitado (login, registro): si ya hay sesión guardada,
+ * manda directo al panel en lugar de mostrar el formulario.
+ * Si el token ya no es válido, el routesGuard de dashboards lo borra y
+ * devuelve al login, así que no hay bucle.
+ */
+export const guestGuard: CanActivateFn = () => {
+  const authService = inject(Auth);
+  const router = inject(Router);
 
-export class guestGuard implements CanActivate {
-  constructor(private authService: Auth, private router: Router) {}
-
-  canActivate(): boolean {
-    if (!this.authService.isAuthenticated()) {
-      this.router.navigate(['/dashboards']);
-      return true;
-    } else {
-      this.router.navigate(['/auth/login']);
-      return false;
-    }
-  }
+  return authService.isAuthenticated() ? router.createUrlTree(['/dashboards']) : true;
 };

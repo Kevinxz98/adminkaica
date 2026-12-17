@@ -4,17 +4,20 @@ import { Full_Content_Routes } from './shared/routes/content.routes';
 import { Authentication_ROUTES } from './shared/routes/authentication.routes';
 import { AuthenticationLayout } from './shared/layouts/authentication-layout/authentication-layout';
 import { authGuard } from './shared/guards/auth-guard';
+import { guestGuard } from './shared/guards/guest-guard';
 
 export const routes: Routes = [
 
   { path: '', redirectTo: 'auth/login', pathMatch: 'full' },
   {
     path: 'auth/login',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('../app/authentication/login-page/login-page').then((m) => m.LoginPage),
   },
   {
     path: 'auth/register',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('../app/authentication/register-page/register-page').then((m) => m.RegisterPage),
   },

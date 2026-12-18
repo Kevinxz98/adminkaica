@@ -26,6 +26,7 @@ import * as FilePond from 'filepond';
 import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css';
 import * as prismCodeData from '../../../shared/prismData/forms/file_uploads';
 
+import { BACKEND_URL } from '../../../shared/api-url';
 @Component({
   selector: 'app-wizard',
   imports: [SharedModule, CommonModule, ReactiveFormsModule, FilePondModule],
@@ -183,9 +184,9 @@ export class Wizard implements OnInit {
          
         });
         if (chatbot.avatar) {
-          this.avatarUrl =  `https://backend.kaica.co/public/chatbots/avatar/${chatbot.avatar}`;
-          this.companyLogo = `https://backend.kaica.co/public/chatbots/avatar/${chatbot.avatar}`;
-          this.avatarCircle = `https://backend.kaica.co/public/storage/${chatbot.avatar}`;
+          this.avatarUrl =  `${BACKEND_URL}/chatbots/avatar/${chatbot.avatar}`;
+          this.companyLogo = `${BACKEND_URL}/chatbots/avatar/${chatbot.avatar}`;
+          this.avatarCircle = `${BACKEND_URL}/storage/${chatbot.avatar}`;
         }
         this.cdr.detectChanges();
         this.agentName = chatbot.nombre;

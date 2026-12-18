@@ -18,6 +18,7 @@ import { AsyncPipe } from '@angular/common';
 import Swal from 'sweetalert2';
 import { ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router'
+import { BACKEND_URL } from '../../../shared/api-url';
 
 @Component({
   selector: 'app-view-service',
@@ -78,7 +79,7 @@ export class ViewService {
           Id: item.id,
           productName: item.name,
           slug: item.slug,
-          Image: `https://backend.kaica.co/public/storage/${item.image}`,
+          Image: `${BACKEND_URL}/storage/${item.image}`,
           price: `$${item.price_monthly}`,
           Status: item.status == 'active' ? 'Publicado' : 'No Publicado',
           Date: item.created_at,

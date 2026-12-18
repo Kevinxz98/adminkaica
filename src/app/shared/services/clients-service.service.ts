@@ -3,6 +3,7 @@ import { Observable, BehaviorSubject, of } from 'rxjs';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { map, tap } from 'rxjs/operators';
 
+import { API_URL } from '../api-url';
 interface AuthResponse {
   message: string;
   token: string;
@@ -111,7 +112,7 @@ export interface Chatbot {
   providedIn: 'root',
 })
 export class ClientsService {
-  private apiUrl = 'https://backend.kaica.co/public/api/admin';
+  private apiUrl = `${API_URL}/admin`;
   private tokenKey = 'auth_token';
 
   // Almacenar todos los usuarios en memoria

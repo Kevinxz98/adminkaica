@@ -22,6 +22,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { UserService } from '../../services/user-service.service';
 import { UserStateService } from '../../services/user-state.service';
 
+import { BACKEND_URL } from '../../api-url';
 interface Item {
   id: number;
   name: string;
@@ -147,7 +148,7 @@ export class Header implements OnInit {
           this.firstLetter = this.userName.charAt(0).toUpperCase();
 
          if (this.profileData.profile_image) {
-            const fullImageUrl = `https://backend.kaica.co/public/storage/${this.profileData.profile_image}`;
+            const fullImageUrl = `${BACKEND_URL}/storage/${this.profileData.profile_image}`;
             this.profile_image = fullImageUrl;
             
             // Actualizar el estado global
@@ -178,7 +179,7 @@ export class Header implements OnInit {
     
     // Actualizar imagen si existe en el perfil
     if (profile?.profile_image) {
-      const fullImageUrl = `https://backend.kaica.co/public/storage/${profile.profile_image}`;
+      const fullImageUrl = `${BACKEND_URL}/storage/${profile.profile_image}`;
       if (this.profile_image !== fullImageUrl) {
         this.profile_image = fullImageUrl;
       }

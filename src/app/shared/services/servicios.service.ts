@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, BehaviorSubject, tap } from 'rxjs';
 
+import { API_URL } from '../api-url';
 interface AuthResponse {
   message: string;
   token: string;
@@ -25,7 +26,7 @@ export interface Service {
   providedIn: 'root',
 })
 export class Servicios {
-  private apiUrl = 'https://backend.kaica.co/public/api/services';
+  private apiUrl = `${API_URL}/services`;
   private tokenKey = 'auth_token';
   private currentUserSubject = new BehaviorSubject<any>(null);
   currentUser$ = this.currentUserSubject.asObservable();

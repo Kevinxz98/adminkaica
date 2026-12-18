@@ -8,6 +8,7 @@ import { SpkProfileSkeleton } from '../../../@spk/reusable-pages/spk-profile-ske
 import { ChangeDetectorRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { BACKEND_URL } from '../../../shared/api-url';
 @Component({
   selector: 'app-profile',
   templateUrl: './profile.html',
@@ -46,7 +47,7 @@ export class Profile implements OnInit {
           this.userData = user.data.user;
           this.profileData = user.data.profile;
           this.profile_image = this.profileData.profile_image
-            ? `https://backend.kaica.co/public/storage/${this.profileData.profile_image}`
+            ? `${BACKEND_URL}/storage/${this.profileData.profile_image}`
             : 'assets/images/faces/9.jpg';
         }
         this.isLoading = false;

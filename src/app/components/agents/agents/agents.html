@@ -59,7 +59,7 @@
           <div
             class="col-xl-6 d-flex align-items-start justify-content-sm-start mt-sm-0 mt-2 flex-wrap gap-2"
           >
-            <button (click)="openFailsForm(card.chatbotId)" class="btn btn-sm btn-warning-light me-2">
+            <button (click)="openFailsForm(card)" class="btn btn-sm btn-warning-light me-2">
               Reportar fallos
             </button>
 
@@ -71,32 +71,61 @@
   } }
 </div>
 
-<div class="card" id="bugReportCard" style="display: none;">
-  <div class="card-header">
-    <h4 class="card-title">Formulario para reportar fallos</h4>
+@if (reportCard) {
+<div class="card custom-card" id="bugReportCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h4 class="card-title mb-0">Reportar un fallo: {{ reportCard.title }}</h4>
+    <button type="button" class="btn-close" aria-label="Cerrar" (click)="closeReportForm()"></button>
   </div>
   <div class="card-body">
+    @if (reportStatus === 'sent') {
+    <div class="text-center py-4">
+      <i class="ri-checkbox-circle-line text-success" style="font-size: 3rem"></i>
+      <h5 class="mt-2 mb-1">¡Reporte enviado!</h5>
+      <p class="text-muted mb-4">
+        Gracias por avisarnos. Recibimos tu reporte sobre <strong>{{ reportCard.title }}</strong>
+        y lo revisaremos lo antes posible. Si necesitamos más detalles, te escribiremos a tu correo.
+      </p>
+      <button type="button" class="btn btn-outline-primary me-2" (click)="newReport()">Enviar otro reporte</button>
+      <button type="button" class="btn btn-primary" (click)="closeReportForm()">Cerrar</button>
+    </div>
+    } @else {
     <form [formGroup]="formReport" (ngSubmit)="submitBugReport()">
       <div class="mb-3">
-        <label for="issueDescription" class="form-label">Descripción del fallo</label>
+        <label for="issueDescription" class="form-label">Descripción del fallo <span class="text-danger">*</span></label>
         <textarea
           class="form-control"
           id="issueDescription"
           rows="4"
+          maxlength="5000"
           placeholder="Describe el fallo que has encontrado..."
           formControlName="issueDescription"
+          [class.is-invalid]="formReport.get('issueDescription')?.invalid && formReport.get('issueDescription')?.touched"
         ></textarea>
+        <div class="invalid-feedback">Cuéntanos qué fallo encontraste.</div>
       </div>
       <div class="mb-3">
-        <label for="stepsToReproduce" class="form-label">Pasos para reproducir</label>
+        <label for="stepsToReproduce" class="form-label">Pasos para reproducir (opcional)</label>
         <textarea
           class="form-control"
           id="stepsToReproduce"
           rows="4"
+          maxlength="5000"
           placeholder="Indica los pasos para reproducir el fallo..."
           formControlName="stepsToReproduce"
         ></textarea>
       </div>
-      <button type="submit" class="btn btn-primary">Enviar reporte</button>
+      <button type="submit" class="btn btn-primary" [disabled]="reportStatus === 'sending'">
+        @if (reportStatus === 'sending') {
+        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+        Enviando...
+        } @else {
+        Enviar reporte
+        }
+      </button>
+      <button type="button" class="btn btn-light ms-2" (click)="closeReportForm()" [disabled]="reportStatus === 'sending'">Cancelar</button>
     </form>
+    }
+  </div>
 </div>
+}

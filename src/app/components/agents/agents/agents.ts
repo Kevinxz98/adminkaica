@@ -17,6 +17,7 @@ import {
 import { ToastrModule, ToastrService } from 'ngx-toastr';
 
 
+import { BACKEND_URL } from '../../../shared/api-url';
 @Component({
   selector: 'app-agents',
   imports: [NgbModule, SharedModule, FormsModule, ReactiveFormsModule, ToastrModule],
@@ -28,7 +29,9 @@ export class Agents implements OnInit {
   agentCards: any[] = [];
   loading = true;
   formReport!: FormGroup;
-  selectedChatbotIdForReport: number | null = null;
+  /** Agente sobre el que se está reportando (null = formulario cerrado). */
+  reportCard: any = null;
+  reportStatus: 'form' | 'sending' | 'sent' = 'form';
 
   constructor(
     private agentService: AgentService,
@@ -53,7 +56,7 @@ export class Agents implements OnInit {
       next: (agents) => {
         this.agentCards = agents.map((a: any) => ({
           imageUrl: a.image
-            ? `https://backend.kaica.co/public/storage/${a.image}`
+            ? `${BACKEND_URL}/storage/${a.image}`
             : 'assets/default-agent.png',
           title: a.name,
           lead: a.lead,
@@ -87,54 +90,71 @@ export class Agents implements OnInit {
     this.router.navigate(['/agents/detalle', slug]);
   }
 
-  openFailsForm(chatbotId: number)
-  {
-    this.selectedChatbotIdForReport = chatbotId;
+  // ==================== REPORTAR FALLOS ====================
 
-    const form = document.getElementById("bugReportCard");
-    if (form) {
-      form.style.display = "block";
-    }
-
-    this.prepareBugReportData(chatbotId);
-
+  openFailsForm(card: any) {
+    this.reportCard = card;
+    this.reportStatus = 'form';
+    this.formReport.reset();
+    this.cdr.detectChanges();
+    document.getElementById('bugReportCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  prepareBugReportData(chatbotId: number)
-  {
-    this.selectedChatbotIdForReport = chatbotId;
+  closeReportForm() {
+    this.reportCard = null;
+    this.reportStatus = 'form';
+    this.formReport.reset();
+    this.cdr.detectChanges();
   }
 
-  submitBugReport()
-  {
-    if(this.formReport.invalid) {
-      console.warn('Formulario inválido, no se puede enviar el reporte.');
+  newReport() {
+    this.reportStatus = 'form';
+    this.formReport.reset();
+    this.cdr.detectChanges();
+  }
+
+  submitBugReport() {
+    if (!this.reportCard || this.reportStatus === 'sending') return;
+    if (this.formReport.invalid) {
+      this.formReport.markAllAsTouched();
+      this.cdr.detectChanges();
       return;
     }
-    const formData = this.prepareFormData(this.selectedChatbotIdForReport!);
 
-    this.bugService.createReport(formData).subscribe({
-      next: (response) => {
-        console.log('Report sent successfully:', response);
-        this.toastr.success('Reporte enviado con éxito', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-        this.formReport.reset();
-        const form = document.getElementById("bugReportCard");
-      },
-      error: (error) => {
-        console.error('Error sending report:', error);
-      }
-    });
-  }
+    this.reportStatus = 'sending';
+    this.cdr.detectChanges();
 
-  private prepareFormData(chatbotId: number): FormData {
-    const formData = new FormData();
-    formData.append('issueDescription', this.formReport.get('issueDescription')?.value);
-    formData.append('stepsToReproduce', this.formReport.get('stepsToReproduce')?.value);
-    formData.append('chatbot_id', chatbotId.toString());
-    return formData;
+    this.bugService
+      .createReport({
+        service_id: this.reportCard.chatbotId,
+        issueDescription: this.formReport.value.issueDescription.trim(),
+        stepsToReproduce: (this.formReport.value.stepsToReproduce || '').trim() || null,
+        page_url: window.location.href,
+      })
+      .subscribe({
+        next: () => {
+          this.reportStatus = 'sent';
+          this.formReport.reset();
+          this.toastr.success('Reporte enviado. ¡Gracias por avisarnos!', 'Kaica', {
+            timeOut: 4000,
+            positionClass: 'toast-top-right',
+          });
+          this.cdr.detectChanges();
+        },
+        error: (error) => {
+          console.error('Error enviando el reporte:', error);
+          this.reportStatus = 'form';
+          const message =
+            error.status === 429
+              ? 'Enviaste varios reportes seguidos. Espera un minuto e inténtalo de nuevo.'
+              : error.error?.message || 'No pudimos enviar tu reporte. Intenta de nuevo más tarde.';
+          this.toastr.error(message, 'Kaica', {
+            timeOut: 5000,
+            positionClass: 'toast-top-right',
+          });
+          this.cdr.detectChanges();
+        },
+      });
   }
 
 }

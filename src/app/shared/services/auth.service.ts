@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, BehaviorSubject, tap } from 'rxjs';
 import { of } from 'rxjs';
 
+import { API_URL } from '../api-url';
 /** Tiempo sin actividad tras el cual se cierra la sesión: 2 horas. */
 export const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 export const LAST_ACTIVITY_KEY = 'last_activity';
@@ -31,7 +32,7 @@ interface AuthResponse {
 })
 export class Auth {
   private sessionChecked = false;
-  private apiUrl = 'https://backend.kaica.co/public/api/auth'; // Replace with your API URL
+  private apiUrl = `${API_URL}/auth`;
   private tokenKey = 'auth_token';
   private currentUserSubject = new BehaviorSubject<any>(null);
   currentUser$ = this.currentUserSubject.asObservable();

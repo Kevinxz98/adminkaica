@@ -12,6 +12,7 @@ import { Subject, takeUntil } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { BACKEND_URL } from '../../../shared/api-url';
 interface WidgetData {
   title: string;
   value: string;
@@ -326,11 +327,11 @@ export class ViewClients implements OnInit, OnDestroy {
 
     // Si comienza con storage/
     if (imagePath.startsWith('storage/')) {
-      return 'https://backend.kaica.co/public/' + imagePath;
+      return `${BACKEND_URL}/` + imagePath;
     }
 
     // Asumir que es una ruta de almacenamiento de Laravel
-    return 'https://backend.kaica.co/public/storage/' + imagePath;
+    return `${BACKEND_URL}/storage/` + imagePath;
   }
 
   getPhoneNumber(user: User): string {

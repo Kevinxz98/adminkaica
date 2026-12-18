@@ -3,6 +3,7 @@ import { ChatbotConfig } from '../../components/agents/wizard/wizard.model';
 import { Observable, BehaviorSubject, tap } from 'rxjs';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 
+import { API_URL } from '../api-url';
 interface AuthResponse {
   message: string;
   token: string;
@@ -14,7 +15,7 @@ interface AuthResponse {
   providedIn: 'root',
 })
 export class StatisticsService {
-   private apiUrl = 'https://backend.kaica.co/public/api';
+   private apiUrl = `${API_URL}`;
     private tokenKey = 'auth_token';
     private currentUserSubject = new BehaviorSubject<any>(null);
     currentUser$ = this.currentUserSubject.asObservable();

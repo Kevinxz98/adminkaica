@@ -6,6 +6,7 @@ import { QuillModule } from 'ngx-quill';
 import { ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { BACKEND_URL } from '../../../shared/api-url';
 @Component({
   selector: 'app-view-agent',
   imports: [CommonModule, QuillModule],
@@ -29,7 +30,7 @@ export class ViewAgent {
         next: (agent) => {
           this.agent = agent;
           //show title in console
-          agent.image  = `https://backend.kaica.co/public/storage/${agent.image}`
+          agent.image  = `${BACKEND_URL}/storage/${agent.image}`
           this.loading = false;
           console.log('Agent Data:', agent);
           this.cdr.detectChanges();
@@ -52,7 +53,7 @@ export class ViewAgent {
         console.log('Agents fetched:', agents);
         this.agentCards = agents.map((a: any) => ({
           imageUrl: a.image
-            ? `https://backend.kaica.co/public/storage/${a.image}`
+            ? `${BACKEND_URL}/storage/${a.image}`
             : 'assets/default-agent.png',
           title: a.name,
           lead: a.lead,

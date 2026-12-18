@@ -14,6 +14,7 @@ import { ToastrModule, ToastrService } from 'ngx-toastr';
 import { QuillModule } from 'ngx-quill';
 
 
+import { BACKEND_URL } from '../../../shared/api-url';
 @Component({
   selector: 'app-edit-service',
   standalone: true,
@@ -92,7 +93,7 @@ export class EditService implements OnInit {
     this.serviciosService.getServiceById(this.serviceId).subscribe({
       next: (res) => {
         // Guarda la URL actual de la imagen
-        this.currentImage = `https://backend.kaica.co/public/storage/${res.image}`;
+        this.currentImage = `${BACKEND_URL}/storage/${res.image}`;
 
         this.serviceForm.patchValue({
           name: res.name,

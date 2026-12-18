@@ -16,6 +16,7 @@ import { ClientsService } from '../../../../shared/services/clients-service.serv
 import { ChatbotConversations } from '../../../../components/agents/chatbot-conversations/chatbot-conversations';
 
 
+import { BACKEND_URL } from '../../../../shared/api-url';
 interface WidgetData {
   title: string;
   value: string;
@@ -164,7 +165,7 @@ export class ViewAgent implements OnInit{
         {
           public_key: this.route.snapshot.paramMap.get('public_key')!,
           user_id: this.statisticData?.stats.user_id ?? 0,
-          avatar: `https://backend.kaica.co/public/chatbots/avatar/${this.statisticData?.stats.avatar}`,
+          avatar: `${BACKEND_URL}/chatbots/avatar/${this.statisticData?.stats.avatar}`,
           nombre: this.statisticData?.stats.nombre ?? '',
           estadoActivacion: this.statisticData?.stats.estadoActivacion ?? '',
           estadoClass: this.getEstadoClass(

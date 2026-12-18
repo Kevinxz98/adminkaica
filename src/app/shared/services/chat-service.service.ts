@@ -3,6 +3,7 @@ import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable, BehaviorSubject, tap, catchError, throwError } from 'rxjs';
 
 
+import { API_URL } from '../api-url';
 export interface ChatbotInfo {
   id: number;
   name: string;
@@ -43,7 +44,7 @@ export interface ChatMessage {
   providedIn: 'root',
 })
 export class ChatService {
-  private apiUrl = 'https://backend.kaica.co/public/api/chatbot-conversations';
+  private apiUrl = `${API_URL}/chatbot-conversations`;
 
   constructor(private http: HttpClient) { }
 

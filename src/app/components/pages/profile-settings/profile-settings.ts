@@ -15,6 +15,7 @@ import { ToastrModule, ToastrService } from 'ngx-toastr';
 import { SpkNotificationsSkeleton } from '../../../@spk/reusable-pages/spk-notifications-skeleton/spk-notifications-skeleton';
 import { UserStateService } from '../../../shared/services/user-state.service';
 
+import { BACKEND_URL } from '../../../shared/api-url';
 interface Languageoptions {
   value: string;
   label: string;
@@ -92,7 +93,7 @@ export class ProfileSettings implements OnInit {
           this.userData = user.data.user;
           this.profileData = user.data.profile;
           this.profile_image = this.profileData.profile_image
-            ? `https://backend.kaica.co/public/storage/${this.profileData.profile_image}`
+            ? `${BACKEND_URL}/storage/${this.profileData.profile_image}`
             : 'assets/images/faces/9.jpg';
           this.populateForm();
         }
@@ -206,7 +207,7 @@ export class ProfileSettings implements OnInit {
           this.profileData = response.data;
 
           if (response.user.profile?.profile_image) {
-            const fullImageUrl = `https://backend.kaica.co/public/storage/${response.user.profile.profile_image}`;
+            const fullImageUrl = `${BACKEND_URL}/storage/${response.user.profile.profile_image}`;
             this.userStateService.updateProfileImage(fullImageUrl);
 
             // También actualizar el preview local

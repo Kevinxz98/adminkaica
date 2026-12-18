@@ -22,6 +22,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 
+import { BACKEND_URL } from '../../../shared/api-url';
 @Component({
   selector: 'app-my-agents',
   imports: [
@@ -89,7 +90,7 @@ export class MyAgents {
           ...item,
           nombre: item.nombre,
           avatar: item.avatar
-            ? `https://backend.kaica.co/public/storage/${item.avatar}`
+            ? `${BACKEND_URL}/storage/${item.avatar}`
             : null,
           nombreEmpresa: item.nombreEmpresa,
           Status: item.estadoActivacion,

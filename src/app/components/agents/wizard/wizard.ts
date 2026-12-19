@@ -1,703 +1,558 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
-  Component,
-  OnInit,
-  ViewChild,
-  ElementRef,
-  Renderer2,
-  ChangeDetectorRef,
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import {
-  FormBuilder,
-  FormGroup,
-  Validators,
-  FormArray,
-  ReactiveFormsModule,
   AbstractControl,
+  FormArray,
+  FormBuilder,
+  FormControl,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
 } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { SharedModule } from '../../../shared/shared.module';
-import { ChatbotConfig } from './wizard.model';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
 import { ChatbotService } from '../../../shared/services/chatbot-service.service';
 import { AgentService } from '../../../shared/services/agent-service.service';
-import { FilePondComponent, FilePondModule } from 'ngx-filepond';
-import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
-import * as FilePond from 'filepond';
-import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css';
-import * as prismCodeData from '../../../shared/prismData/forms/file_uploads';
-
+import { AgentChannel } from '../../../shared/services/servicios.service';
 import { BACKEND_URL } from '../../../shared/api-url';
+import {
+  CATEGORIAS,
+  CHANNEL_META,
+  DATOS_CAPTURAR,
+  ESTADOS,
+  ESTILOS,
+  IDIOMAS,
+  OBJETIVOS,
+  StepId,
+  USO_EMOJIS,
+  WizardStep,
+  stepsFor,
+} from './wizard.model';
+
+const PHONE = /^\+?[0-9 ]{7,20}$/;
+const MAX_AVATAR = 2 * 1024 * 1024;
+const DEFAULT_COLOR = '#2563EB';
+
+/** Estado guardado por el backend → opción del formulario. */
+const ESTADO_INVERSO: Record<string, string> = {
+  Activo: 'Activar',
+  Guardado: 'Solo guardar',
+  Borrador: 'Guardar como borrador',
+};
+
 @Component({
   selector: 'app-wizard',
-  imports: [SharedModule, CommonModule, ReactiveFormsModule, FilePondModule],
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './wizard.html',
   styleUrl: './wizard.scss',
 })
 export class Wizard implements OnInit {
-  // Propiedades del componente
-  @ViewChild('myPond') myPond!: FilePondComponent;
+  private fb = inject(FormBuilder);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private chatbotService = inject(ChatbotService);
+  private agentService = inject(AgentService);
+  private toastr = inject(ToastrService);
 
-  // Configuración y estado
-  prismCode = prismCodeData;
+  // Opciones (los valores coinciden con la validación del backend).
+  readonly categorias = CATEGORIAS;
+  readonly idiomas = IDIOMAS;
+  readonly estilos = ESTILOS;
+  readonly usoEmojisOptions = USO_EMOJIS;
+  readonly objetivos = OBJETIVOS;
+  readonly datosOptions = DATOS_CAPTURAR;
+  readonly estados = ESTADOS;
+  readonly colores = ['#2563EB', '#7C3AED', '#DB2777', '#DC2626', '#EA580C', '#16A34A', '#0D9488', '#111827'];
+
   slug: string | null = null;
-  agentName: string = '';
-  currentStep = 1;
-  totalSteps = 8;
-  wizardForm!: FormGroup;
-  companyLogo: any = null;
-  avatarCircle: any = null;
-  avatarUrl: string | null = null;
-  isChatOpen = true;
-  isSubmitting = false;
-  submitError = '';
-  submitSuccess = false;
-  chatbotId: number | null = null;
-  isEdit = false;
   publicKey: string | null = null;
+  isEdit = false;
 
-  // Opciones de formulario
-  categorias = [
-    'Ventas',
-    'Soporte',
-    'Reservas',
-    'Educación',
-    'Servicios profesionales',
-    'Otro',
-  ];
-  estilos = ['Formal', 'Casual', 'Divertido', 'Profesional', 'Educativo'];
-  usoEmojisOptions = ['Sí', 'No', 'Que los decida según contexto'];
-  canales = [
-    'Página web',
-    'WhatsApp Business',
-    'Facebook Messenger',
-    'Instagram DM',
-    'API',
-  ];
-  objetivos = [
-    'Generar ventas',
-    'Atender clientes',
-    'Reservas / agendamiento',
-    'Información rápida',
-    'FAQ',
-    'Todos los anteriores',
-  ];
-  datosCapturarOptions = ['Nombre', 'Teléfono', 'Email', 'Otro campo'];
-  estadosActivacion = ['Activar', 'Solo guardar', 'Guardar como borrador'];
-  posicionesWidget = [
-    { value: 'bottom-right', label: 'Esquina inferior derecha', icon: '⬊' },
-    { value: 'bottom-left', label: 'Esquina inferior izquierda', icon: '⬋' },
-  ];
+  agentName = signal('');
+  channel = signal<AgentChannel>('web');
+  loading = signal(true);
+  loadError = signal<string | null>(null);
+  saving = signal(false);
+  saved = signal(false);
+  submitError = signal<string | null>(null);
 
-  // Configuración de FilePond
-  pondOptions: FilePond.FilePondOptions = {
-    allowMultiple: true,
-    labelIdle: 'Drop files here to Upload...',
-  };
-  singlepondOptions: FilePond.FilePondOptions = {
-    allowMultiple: false,
-    stylePanelLayout: 'compact circle',
-    labelIdle: 'Drop files here to Upload...',
-    server: {
-    load: (source: string, load, error, progress, abort) => {
-      fetch(source)
-        .then(res => res.blob())
-        .then(blob => {
-          load(blob);
-        })
-        .catch(() => error('Error cargando imagen'));
-    }
-  }
-  };
-  pondFiles: FilePond.FilePondOptions['files'] = [];
+  stepIndex = signal(0);
+  /** Pasos en los que el usuario intentó avanzar: ahí se muestran los errores. */
+  private attempted = signal<Set<StepId>>(new Set());
+  /** Paso más lejano al que llegó (para permitir saltar con el menú). */
+  private furthest = signal(0);
+  furthestIndex = this.furthest.asReadonly();
 
-  constructor(
-    private fb: FormBuilder,
-    private chatbotService: ChatbotService,
-    private renderer: Renderer2,
-    private agentService: AgentService,
-    private route: ActivatedRoute,
-    private cdr: ChangeDetectorRef
-  ) {
-    this.wizardForm = this.createForm();
-    FilePond.registerPlugin(FilePondPluginImagePreview);
+  avatarFile = signal<File | null>(null);
+  avatarPreview = signal<string | null>(null);
+  avatarError = signal<string | null>(null);
+  previewOpen = signal(true);
+
+  form = this.fb.nonNullable.group({
+    // Identidad
+    nombre: ['', [Validators.required, Validators.maxLength(100)]],
+    categoria: ['', Validators.required],
+    idioma: ['es', Validators.required],
+    // Negocio
+    nombreEmpresa: ['', [Validators.required, Validators.maxLength(150)]],
+    sitioWeb: ['', urlValidator()],
+    descripcionEmpresa: ['', [Validators.required, Validators.maxLength(1000)]],
+    horarioAtencion: ['', Validators.maxLength(200)],
+    informacionAdicional: ['', Validators.maxLength(500)],
+    // Personalidad
+    estilo: ['', Validators.required],
+    nivelTecnico: [50],
+    usoEmojis: ['Que los decida según contexto', Validators.required],
+    // Conocimiento
+    objetivoPrincipal: ['', Validators.required],
+    preguntasFrecuentes: ['', Validators.maxLength(1000)],
+    temasExcluidos: ['', Validators.maxLength(500)],
+    datosCapturar: this.fb.nonNullable.control<string[]>([]),
+    // Mensajes
+    mensajeBienvenida: ['', [Validators.required, Validators.maxLength(250)]],
+    mensajeNoDisponible: ['', [Validators.required, Validators.maxLength(200)]],
+    mensajeAusencia: ['', [Validators.required, Validators.maxLength(200)]],
+    respuestasRapidas: this.fb.array<FormControl<string>>([]),
+    // Web
+    color: [DEFAULT_COLOR, Validators.required],
+    posicion: ['bottom-right'],
+    tamanoWidget: ['mediano'],
+    mostrarAvatar: [true],
+    sonidoNotificacion: [false],
+    // WhatsApp
+    wa: this.fb.nonNullable.group({
+      telefono: ['', [Validators.required, Validators.pattern(PHONE)]],
+      nombreVisible: ['', Validators.maxLength(60)],
+      respuestaFueraHorario: [true],
+      derivarHumano: [false],
+      telefonoDerivacion: ['', Validators.pattern(PHONE)],
+    }),
+    // Voz
+    voice: this.fb.nonNullable.group({
+      voz: ['femenina', Validators.required],
+      velocidad: [1, [Validators.required, Validators.min(0.75), Validators.max(1.25)]],
+      transferirA: ['', Validators.pattern(PHONE)],
+      grabarLlamadas: [false],
+    }),
+    // Revisión
+    estadoActivacion: ['Activar', Validators.required],
+  });
+
+  newQuickReply = new FormControl('', { nonNullable: true });
+
+  /** Valores del formulario como señal, para la vista previa. */
+  v = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  meta = computed(() => CHANNEL_META[this.channel()]);
+  steps = computed<WizardStep[]>(() => stepsFor(this.channel()));
+  step = computed(() => this.steps()[this.stepIndex()]);
+  isLast = computed(() => this.stepIndex() === this.steps().length - 1);
+  progress = computed(() => Math.round(((this.stepIndex() + 1) / this.steps().length) * 100));
+  maxQuickReplies = computed(() => (this.channel() === 'whatsapp' ? 3 : 6));
+
+  avatarSrc = computed(() => this.avatarPreview());
+  initial = computed(() => (this.v().nombre || 'A').trim().charAt(0).toUpperCase());
+
+  constructor() {
     this.slug = this.route.snapshot.paramMap.get('slug');
     this.publicKey = this.route.snapshot.paramMap.get('public_key');
-  }
+    this.isEdit = !!this.publicKey;
+    inject(DestroyRef).onDestroy(() => this.revokeAvatar());
 
-  // ==================== LIFECYCLE METHODS ====================
-  ngOnInit(): void {
-    this.loadExistingData();
-    this.getNameAgent();
-
-    if (this.publicKey) {
-      this.isEdit = true;
-      this.loadChatbot(this.publicKey);
-    }
-
-    const control = this.wizardForm.get('sitioWeb');
-
-    control?.valueChanges.subscribe(value => {
-      if (!value) return;
-
-      let url = value.trim();
-
-      // Si ya tiene http o https, NO hacemos nada
-      if (/^https?:\/\//i.test(url)) return;
-
-      // Si empieza con www. o es solo dominio
+    // Normaliza el sitio web: "miempresa.com" → "https://www.miempresa.com".
+    const web = this.form.controls.sitioWeb;
+    web.valueChanges.subscribe((value) => {
+      const url = (value ?? '').trim();
+      if (!url || /^https?:\/\//i.test(url)) return;
       if (/^(www\.)?[a-z0-9-]+(\.[a-z]{2,})+$/i.test(url)) {
-        url = 'https://www.' + url.replace(/^www\./i, '');
-        control.setValue(url, { emitEvent: false });
+        web.setValue('https://www.' + url.replace(/^www\./i, ''), { emitEvent: false });
       }
     });
+
+    // El número de derivación solo cuenta si la derivación está activa.
+    this.form.controls.wa.controls.derivarHumano.valueChanges.subscribe(() => this.syncDerivacion());
+
+    // Solo se exige lo del canal elegido.
+    this.applyChannelValidators('web');
   }
 
-  loadChatbot(publicKey: string): void {
-    this.chatbotService.getChatbotByPublicKey(publicKey).subscribe({
-      next: (chatbot) => {
-        this.wizardForm.patchValue({
-          nombre: chatbot.nombre,
-          categoria: chatbot.categoria,
-          idioma: chatbot.idioma,
-          estilo: chatbot.estilo,
-          nivelTecnico: chatbot.nivelTecnico,
-          usoEmojis: chatbot.usoEmojis,
-          nombreEmpresa: chatbot.nombreEmpresa,
-          sitioWeb: chatbot.sitioWeb,
-          descripcionEmpresa: chatbot.descripcionEmpresa,
-          horarioAtencion: chatbot.horarioAtencion,
-          informacionAdicional: chatbot.informacionAdicional,
-          mensajeBienvenida: chatbot.mensajeBienvenida,
-          mensajeNoDisponible: chatbot.mensajeNoDisponible,
-          mensajeAusencia: chatbot.mensajeAusencia,
-          respuestasRapidas: chatbot.respuestasRapidas || [],
-          canales: chatbot.canales || [],
-          color: chatbot.color,
-          posicion: chatbot.posicion,
-          mostrarAvatar: chatbot.mostrarAvatar,
-          sonidoNotificacion: chatbot.sonidoNotificacion,
-          tamanoWidget: chatbot.tamanoWidget,
-          objetivoPrincipal: chatbot.objetivoPrincipal,
-          preguntasFrecuentes: chatbot.preguntasFrecuentes,
-          temasExcluidos: chatbot.temasExcluidos,
-          estadoActivacion: chatbot.estadoActivacion,
-         
-        });
-        if (chatbot.avatar) {
-          this.avatarUrl =  `${BACKEND_URL}/chatbots/avatar/${chatbot.avatar}`;
-          this.companyLogo = `${BACKEND_URL}/chatbots/avatar/${chatbot.avatar}`;
-          this.avatarCircle = `${BACKEND_URL}/storage/${chatbot.avatar}`;
-        }
-        this.cdr.detectChanges();
-        this.agentName = chatbot.nombre;
-        
-        this.datosCapturarArray.clear();
+  private syncDerivacion(): void {
+    const wa = this.form.controls.wa;
+    const tel = wa.controls.telefonoDerivacion;
+    if (wa.enabled && wa.controls.derivarHumano.value) tel.enable({ emitEvent: false });
+    else tel.disable({ emitEvent: false });
+  }
 
-        if (chatbot.datosCapturar?.length) {
-          chatbot.datosCapturar.forEach((dato: string) => {
-            this.datosCapturarArray.push(this.fb.control(dato));
-          });
-        }
+  ngOnInit(): void {
+    if (this.isEdit) this.loadChatbot();
+    else this.loadService();
+  }
+
+  // ==================== Carga ====================
+  private loadService(): void {
+    if (!this.slug) {
+      this.loadError.set('No se indicó qué agente quieres contratar.');
+      this.loading.set(false);
+      return;
+    }
+    this.agentService.getAgentBySlug(this.slug).subscribe({
+      next: (agent) => {
+        this.agentName.set(agent?.name ?? '');
+        this.setChannel(agent?.channel ?? 'web');
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set('No encontramos este tipo de agente.');
+        this.loading.set(false);
       },
     });
   }
 
-  // ==================== INICIALIZACIÓN ====================
+  private loadChatbot(): void {
+    this.chatbotService.getChatbotByPublicKey(this.publicKey!).subscribe({
+      next: (c) => {
+        this.setChannel(c.channel ?? 'web');
+        this.agentName.set(c.nombre ?? '');
+        // Sin nulos: los controles del formulario no los admiten.
+        const cfg = Object.fromEntries(
+          Object.entries(c.channel_config ?? {}).filter(([, val]) => val !== null && val !== undefined)
+        );
+        this.form.patchValue({
+          nombre: c.nombre ?? '',
+          categoria: c.categoria ?? '',
+          idioma: c.idioma ?? 'es',
+          nombreEmpresa: c.nombreEmpresa ?? '',
+          sitioWeb: c.sitioWeb ?? '',
+          descripcionEmpresa: c.descripcionEmpresa ?? '',
+          horarioAtencion: c.horarioAtencion ?? '',
+          informacionAdicional: c.informacionAdicional ?? '',
+          estilo: c.estilo ?? '',
+          nivelTecnico: c.nivelTecnico ?? 50,
+          usoEmojis: USO_EMOJIS.some((o) => o.value === c.usoEmojis)
+            ? c.usoEmojis
+            : 'Que los decida según contexto',
+          objetivoPrincipal: c.objetivoPrincipal ?? '',
+          preguntasFrecuentes: c.preguntasFrecuentes ?? '',
+          temasExcluidos: c.temasExcluidos ?? '',
+          datosCapturar: Array.isArray(c.datosCapturar) ? c.datosCapturar : [],
+          mensajeBienvenida: c.mensajeBienvenida ?? '',
+          mensajeNoDisponible: c.mensajeNoDisponible ?? '',
+          mensajeAusencia: c.mensajeAusencia ?? '',
+          color: c.color || DEFAULT_COLOR,
+          posicion: c.posicion || 'bottom-right',
+          tamanoWidget: c.tamanoWidget || 'mediano',
+          mostrarAvatar: !!c.mostrarAvatar,
+          sonidoNotificacion: !!c.sonidoNotificacion,
+          wa: { ...this.form.controls.wa.getRawValue(), ...(c.channel === 'whatsapp' ? cfg : {}) },
+          voice: { ...this.form.controls.voice.getRawValue(), ...(c.channel === 'voice' ? cfg : {}) },
+          estadoActivacion: ESTADO_INVERSO[c.estadoActivacion] ?? 'Activar',
+        });
+        this.quickReplies.clear();
+        (Array.isArray(c.respuestasRapidas) ? c.respuestasRapidas : []).forEach((r: string) =>
+          this.quickReplies.push(new FormControl(r, { nonNullable: true }))
+        );
+        if (c.avatar) this.avatarPreview.set(`${BACKEND_URL}/storage/${c.avatar}`);
+        // Al editar, todos los pasos están disponibles.
+        this.furthest.set(this.steps().length - 1);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.loadError.set(
+          err?.status === 403
+            ? 'Este agente no pertenece a tu cuenta.'
+            : err?.status === 404
+              ? 'No encontramos este agente. Puede que lo hayas eliminado.'
+              : 'No pudimos cargar este agente.'
+        );
+        this.loading.set(false);
+      },
+    });
+  }
 
- sitioWebValidator() {
-  return (control: AbstractControl) => {
-    if (!control.value) return null;
+  private setChannel(channel: AgentChannel): void {
+    const valid: AgentChannel[] = ['web', 'whatsapp', 'voice'];
+    const ch = valid.includes(channel) ? channel : 'web';
+    this.channel.set(ch);
+    this.applyChannelValidators(ch);
+  }
 
-    const url = control.value.trim();
+  /** Desactiva los grupos de otros canales para que no bloqueen la validación. */
+  private applyChannelValidators(ch: AgentChannel): void {
+    const { wa, voice, usoEmojis } = this.form.controls;
+    ch === 'whatsapp' ? wa.enable({ emitEvent: false }) : wa.disable({ emitEvent: false });
+    ch === 'voice' ? voice.enable({ emitEvent: false }) : voice.disable({ emitEvent: false });
+    // En llamadas no hay emojis.
+    ch === 'voice' ? usoEmojis.disable({ emitEvent: false }) : usoEmojis.enable({ emitEvent: false });
+    this.syncDerivacion();
+    this.form.updateValueAndValidity();
+  }
 
-    const regex = /^(https?:\/\/)(www\.)?[a-z0-9-]+(\.[a-z]{2,})+$/i;
+  // ==================== Navegación ====================
+  get quickReplies(): FormArray<FormControl<string>> {
+    return this.form.controls.respuestasRapidas;
+  }
 
-    return regex.test(url) ? null : { sitioWebInvalido: true };
+  /** Controles que se validan en cada paso. */
+  private stepControls(id: StepId): AbstractControl[] {
+    const c = this.form.controls;
+    switch (id) {
+      case 'identidad':
+        return [c.nombre, c.categoria, c.idioma];
+      case 'negocio':
+        return [c.nombreEmpresa, c.sitioWeb, c.descripcionEmpresa, c.horarioAtencion, c.informacionAdicional];
+      case 'personalidad':
+        return [c.estilo, c.usoEmojis];
+      case 'conocimiento':
+        return [c.objetivoPrincipal, c.preguntasFrecuentes, c.temasExcluidos];
+      case 'mensajes':
+        return [c.mensajeBienvenida, c.mensajeNoDisponible, c.mensajeAusencia];
+      case 'widget':
+        return [c.color];
+      case 'whatsapp':
+        return [c.wa];
+      case 'voz':
+        return [c.voice];
+      default:
+        return [c.estadoActivacion];
+    }
+  }
+
+  stepValid(id: StepId): boolean {
+    this.v(); // recalcula con cada cambio
+    return this.stepControls(id).every((ctrl) => ctrl.disabled || ctrl.valid);
+  }
+
+  canOpen(i: number): boolean {
+    return i <= this.furthest();
+  }
+
+  next(): void {
+    const id = this.step().id;
+    if (!this.stepValid(id)) {
+      this.attempted.update((s) => new Set(s).add(id));
+      this.stepControls(id).forEach((ctrl) => ctrl.markAllAsTouched());
+      setTimeout(() =>
+        document.querySelector('.wz-body .is-invalid, .wz-body .wz-invalid')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      );
+      return;
+    }
+    if (!this.isLast()) this.goTo(this.stepIndex() + 1);
+  }
+
+  prev(): void {
+    if (this.stepIndex() > 0) this.goTo(this.stepIndex() - 1);
+  }
+
+  goTo(i: number): void {
+    if (i < 0 || i >= this.steps().length) return;
+    this.stepIndex.set(i);
+    this.furthest.update((f) => Math.max(f, i));
+    document.querySelector('.wz-main')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  goToStep(id: StepId): void {
+    const i = this.steps().findIndex((s) => s.id === id);
+    if (i >= 0) this.goTo(i);
+  }
+
+  /** Error visible de un control: tras tocarlo o tras intentar avanzar. */
+  err(ctrl: AbstractControl): boolean {
+    return ctrl.invalid && (ctrl.touched || this.attempted().has(this.step().id));
+  }
+
+  // ==================== Campos ====================
+  toggleDato(dato: string): void {
+    const ctrl = this.form.controls.datosCapturar;
+    const list = ctrl.value;
+    ctrl.setValue(list.includes(dato) ? list.filter((d) => d !== dato) : [...list, dato]);
+  }
+
+  addQuickReply(event?: Event): void {
+    event?.preventDefault();
+    const text = this.newQuickReply.value.trim();
+    if (!text || this.quickReplies.length >= this.maxQuickReplies()) return;
+    this.quickReplies.push(new FormControl(text, { nonNullable: true }));
+    this.newQuickReply.reset();
+  }
+
+  removeQuickReply(i: number): void {
+    this.quickReplies.removeAt(i);
+  }
+
+  generateMessages(): void {
+    const nombre = this.form.controls.nombre.value || 'tu asistente virtual';
+    const empresa = this.form.controls.nombreEmpresa.value || 'nuestro equipo';
+    const ch = this.channel();
+    const patch =
+      ch === 'voice'
+        ? {
+            mensajeBienvenida: `Hola, gracias por llamar a ${empresa}. Te atiende ${nombre}, ¿en qué puedo ayudarte?`,
+            mensajeNoDisponible: `Gracias por llamar a ${empresa}. En este momento estamos fuera de horario; vuelve a llamarnos en nuestro horario de atención.`,
+            mensajeAusencia: '¿Sigues ahí? Si necesitas algo más, dímelo; si no, puedes colgar cuando quieras.',
+          }
+        : {
+            mensajeBienvenida: `¡Hola! Soy ${nombre}, el asistente de ${empresa}. ¿En qué puedo ayudarte hoy?`,
+            mensajeNoDisponible: `¡Gracias por escribirnos! Ahora estamos fuera de horario, pero te responderemos apenas volvamos.`,
+            mensajeAusencia: '¿Sigues ahí? Si necesitas algo más, escríbeme y con gusto te ayudo.',
+          };
+    this.form.patchValue(patch);
+    this.toastr.info('Puedes editarlos como quieras.', 'Mensajes de ejemplo listos');
+  }
+
+  // ---- Avatar ----
+  onAvatarInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) {
+      this.avatarError.set('Usa una imagen JPG, PNG o GIF.');
+      return;
+    }
+    if (file.size > MAX_AVATAR) {
+      this.avatarError.set('La imagen pesa más de 2 MB.');
+      return;
+    }
+    this.revokeAvatar();
+    this.avatarError.set(null);
+    this.avatarFile.set(file);
+    this.avatarPreview.set(URL.createObjectURL(file));
+  }
+
+  removeAvatar(): void {
+    this.revokeAvatar();
+    this.avatarFile.set(null);
+    this.avatarPreview.set(null);
+  }
+
+  private revokeAvatar(): void {
+    const url = this.avatarPreview();
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+  }
+
+  // ==================== Textos de apoyo ====================
+  label(list: { value: string; label: string }[], value: string | null | undefined): string {
+    return list.find((o) => o.value === value)?.label ?? (value || '—');
+  }
+
+  // ==================== Guardar ====================
+  submit(): void {
+    const invalid = this.steps().find((s) => !this.stepValid(s.id));
+    if (invalid) {
+      this.attempted.update((s) => new Set(s).add(invalid.id));
+      this.stepControls(invalid.id).forEach((c) => c.markAllAsTouched());
+      this.goToStep(invalid.id);
+      this.toastr.warning(`Revisa el paso "${invalid.title}".`, 'Falta información');
+      return;
+    }
+
+    this.saving.set(true);
+    this.submitError.set(null);
+    const fd = this.buildFormData();
+    const req = this.isEdit
+      ? this.chatbotService.updateChatbot(this.publicKey!, fd)
+      : this.chatbotService.saveChatbot(fd);
+
+    req.subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.saved.set(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      error: (err) => {
+        this.saving.set(false);
+        const msg = firstError(err) ?? 'No pudimos guardar tu agente. Intenta de nuevo.';
+        this.submitError.set(msg);
+        this.toastr.error(msg, 'Error');
+      },
+    });
+  }
+
+  private buildFormData(): FormData {
+    const v = this.form.getRawValue();
+    const ch = this.channel();
+    const fd = new FormData();
+    const put = (k: string, val: unknown) => fd.append(k, val == null ? '' : String(val));
+
+    if (!this.isEdit && this.slug) put('service_slug', this.slug);
+    put('nombre', v.nombre.trim());
+    put('categoria', v.categoria);
+    put('idioma', v.idioma);
+    if (this.avatarFile()) fd.append('avatar', this.avatarFile()!);
+
+    put('nombreEmpresa', v.nombreEmpresa.trim());
+    put('sitioWeb', v.sitioWeb.trim());
+    put('descripcionEmpresa', v.descripcionEmpresa.trim());
+    put('horarioAtencion', v.horarioAtencion.trim());
+    put('informacionAdicional', v.informacionAdicional.trim());
+
+    put('estilo', v.estilo);
+    put('nivelTecnico', v.nivelTecnico);
+    put('usoEmojis', ch === 'voice' ? 'No' : v.usoEmojis);
+
+    put('objetivoPrincipal', v.objetivoPrincipal);
+    put('preguntasFrecuentes', v.preguntasFrecuentes.trim());
+    put('temasExcluidos', v.temasExcluidos.trim());
+    v.datosCapturar.forEach((d, i) => put(`datosCapturar[${i}]`, d));
+
+    put('mensajeBienvenida', v.mensajeBienvenida.trim());
+    put('mensajeNoDisponible', v.mensajeNoDisponible.trim());
+    put('mensajeAusencia', v.mensajeAusencia.trim());
+    const replies = ch === 'voice' ? [] : v.respuestasRapidas.map((r) => r.trim()).filter(Boolean);
+    put('respuestasRapidas', JSON.stringify(replies));
+
+    // El backend exige color en todos los canales; en WhatsApp y voz es el de marca.
+    put('color', v.color || DEFAULT_COLOR);
+    put('posicion', v.posicion);
+    put('tamanoWidget', v.tamanoWidget);
+    put('mostrarAvatar', v.mostrarAvatar ? 1 : 0);
+    put('sonidoNotificacion', v.sonidoNotificacion ? 1 : 0);
+
+    if (ch === 'whatsapp') {
+      const wa = v.wa;
+      put('channel_config', JSON.stringify({
+        telefono: wa.telefono.trim(),
+        nombreVisible: wa.nombreVisible.trim() || null,
+        respuestaFueraHorario: wa.respuestaFueraHorario,
+        derivarHumano: wa.derivarHumano,
+        telefonoDerivacion: wa.derivarHumano ? wa.telefonoDerivacion.trim() || null : null,
+      }));
+    } else if (ch === 'voice') {
+      const vo = v.voice;
+      put('channel_config', JSON.stringify({
+        voz: vo.voz,
+        velocidad: Number(vo.velocidad),
+        transferirA: vo.transferirA.trim() || null,
+        grabarLlamadas: vo.grabarLlamadas,
+      }));
+    }
+
+    put('estadoActivacion', v.estadoActivacion);
+    return fd;
+  }
+
+  goToMyAgents(): void {
+    this.router.navigate(['/agents/my-agents']);
+  }
+}
+
+function urlValidator(): ValidatorFn {
+  return (control) => {
+    const value = (control.value ?? '').trim();
+    if (!value) return null;
+    return /^https?:\/\/(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/.*)?$/i.test(value)
+      ? null
+      : { url: true };
   };
 }
 
-  
-  getNameAgent(): void {
-    if (!this.slug) return;
-
-    this.agentService.getAgentBySlug(this.slug).subscribe({
-      next: (agent) => {
-        this.agentName = agent.name;
-        this.cdr.detectChanges();
-      },
-      error: (error) => {
-        console.error('Error al obtener el agente:', error);
-      },
-    });
+function firstError(err: any): string | null {
+  const errors = err?.error?.errors;
+  if (errors) {
+    const first = Object.values(errors)[0];
+    if (Array.isArray(first) && first.length) return String(first[0]);
   }
-
-  loadExistingData(): void {
-    const existingData = this.chatbotService.getConfig();
-    this.wizardForm.patchValue(existingData);
-  }
-
-  // ==================== CREACIÓN DE FORMULARIO ====================
-  createForm(): FormGroup {
-    return this.fb.group({
-      nombre: ['', Validators.required],
-      categoria: ['', Validators.required],
-      idioma: ['es', Validators.required],
-      avatar: [null],
-      nombreEmpresa: ['', Validators.required],
-      sitioWeb: ['', [this.sitioWebValidator()]],
-      descripcionEmpresa: [''],
-      horarioAtencion: [''],
-      informacionAdicional: [''],
-      estilo: ['', Validators.required],
-      nivelTecnico: [50],
-      usoEmojis: ['', Validators.required],
-      mensajeBienvenida: ['', Validators.required],
-      mensajeNoDisponible: ['', Validators.required],
-      mensajeAusencia: ['', Validators.required],
-      respuestasRapidas: this.fb.array([]),
-      color: ['', Validators.required],
-      posicion: ['bottom-right'],
-      mostrarAvatar: [false],
-      sonidoNotificacion: [false],
-      tamanoWidget: [''],
-      objetivoPrincipal: ['', Validators.required],
-      preguntasFrecuentes: [''],
-      temasExcluidos: [''],
-      datosCapturar: this.fb.array([]),
-      estadoActivacion: ['', Validators.required],
-    });
-  }
-
-  // ==================== GETTERS DE FORMARRAY ====================
-  get respuestasRapidas(): FormArray {
-    return this.wizardForm.get('respuestasRapidas') as FormArray;
-  }
-
-  get canalesArray(): FormArray {
-    return this.wizardForm.get('canales') as FormArray;
-  }
-
-  get datosCapturarArray(): FormArray {
-    return this.wizardForm.get('datosCapturar') as FormArray;
-  }
-
-  
-
-  // ==================== MANEJO DE ARCHIVOS ====================
-  pondHandleInit(): void {
-    // Inicialización de FilePond
-  }
-
-  pondHandleAddFile(event: any): void {
-    const fileObject = event.file.file;
-
-    this.wizardForm.patchValue({ avatar: fileObject });
-
-    this.companyLogo = fileObject;
-  }
-
-  pondHandleActivateFile(event: any): void {
-    // Activación de archivo
-  }
-
-  onFileSelected(event: any): void {
-    const file = event.target.files[0];
-    if (file) {
-      this.wizardForm.patchValue({ avatar: file });
-    }
-  }
-
-  // ==================== MANEJO DE DATOS ====================
-  getIdiomaNombre(codigo: string): string {
-    const idiomas: { [key: string]: string } = {
-      es: 'Español',
-      en: 'Inglés',
-      fr: 'Francés',
-      de: 'Alemán',
-      pt: 'Portugués',
-      it: 'Italiano',
-    };
-    return idiomas[codigo] || codigo;
-  }
-
-  getColorNombre(hexColor: string): string {
-    const colores: { [key: string]: string } = {
-      '#2196F3': 'Azul',
-      '#4CAF50': 'Verde',
-      '#FF9800': 'Naranja',
-      '#9C27B0': 'Púrpura',
-      '#F44336': 'Rojo',
-      '#607D8B': 'Gris',
-    };
-    return colores[hexColor] || 'Personalizado';
-  }
-
-  getPosicionNombre(posicion: string): string {
-    const posiciones: { [key: string]: string } = {
-      'bottom-right': 'Esquina inferior derecha',
-      'bottom-left': 'Esquina inferior izquierda',
-    };
-    return posiciones[posicion] || posicion;
-  }
-
-  trackByIndex(index: number): number {
-    return index;
-  }
-
-  // ==================== MANEJO DE RESPUESTAS RÁPIDAS ====================
-  addRespuestaRapida(): void {
-    this.respuestasRapidas.push(this.fb.control(''));
-  }
-
-  removeRespuestaRapida(index: number): void {
-    this.respuestasRapidas.removeAt(index);
-  }
-
-  // ==================== MANEJO DE CHECKBOXES ====================
-  onCanalChange(canal: string, isChecked: boolean): void {
-    const canalesArray = this.canalesArray;
-    if (isChecked) {
-      canalesArray.push(this.fb.control(canal));
-    } else {
-      const index = canalesArray.controls.findIndex((x) => x.value === canal);
-      if (index !== -1) {
-        canalesArray.removeAt(index);
-      }
-    }
-  }
-
-  onDatoCapturarChange(dato: string, isChecked: boolean): void {
-    const datosArray = this.datosCapturarArray;
-    if (isChecked) {
-      datosArray.push(this.fb.control(dato));
-    } else {
-      const index = datosArray.controls.findIndex((x) => x.value === dato);
-      if (index !== -1) {
-        datosArray.removeAt(index);
-      }
-    }
-  }
-
-  // ==================== GENERACIÓN DE MENSAJES ====================
-  generateWelcomeMessage(): void {
-    const nombre = this.wizardForm.get('nombre')?.value || 'Chatbot';
-    const mensaje = `¡Hola! Soy ${nombre}, tu asistente virtual. ¿En qué puedo ayudarte hoy? 😊`;
-    const mensajeNoDisponible = `¡Hola! Gracias por contactarnos. En este momento estamos fuera de la oficina. Te responderemos lo antes posible durante nuestro próximo horario de atención`;
-    const mensajeAusencia = `¿Todavía estás disponible para continuar la conversación? Si necesitas más ayuda, no dudes en escribirme nuevamente. ¡Estoy aquí para ayudarte cuando lo necesites!`;
-
-    this.wizardForm.patchValue({
-      mensajeBienvenida: mensaje,
-      mensajeNoDisponible: mensajeNoDisponible,
-      mensajeAusencia: mensajeAusencia,
-    });
-  }
-
-  // ==================== NAVEGACIÓN ====================
-  nextStep(): void {
-    if (this.currentStep < this.totalSteps) {
-      this.currentStep++;
-      this.saveProgress();
-    }
-  }
-
-  prevStep(): void {
-    if (this.currentStep > 1) {
-      this.currentStep--;
-    }
-  }
-
-  goToStep(step: number): void {
-    if (step >= 1 && step <= this.totalSteps) {
-      this.currentStep = step;
-    }
-  }
-
-  saveProgress(): void {
-    this.chatbotService.updateConfig(this.wizardForm.value);
-  }
-
-  // ==================== MANEJO DEL CHAT ====================
-  closeChat(): void {
-    this.isChatOpen = false;
-    const widget = document.querySelector(
-      '.chatbot-widget'
-    ) as HTMLElement | null;
-
-    if (widget) {
-      widget.style.animation = 'widgetClose 0.3s ease-out forwards';
-      setTimeout(() => {
-        widget.style.display = 'none';
-      }, 100);
-    }
-  }
-
-  openChat(): void {
-    this.isChatOpen = true;
-    const widget = document.querySelector(
-      '.chatbot-widget'
-    ) as HTMLElement | null;
-
-    if (widget) {
-      widget.style.animation = 'widgetClose 0.3s ease-out forwards';
-      setTimeout(() => {
-        widget.style.display = 'flex';
-      }, 100);
-    }
-  }
-
-  toggleChat(): void {
-    this.isChatOpen = !this.isChatOpen;
-
-    if (this.isChatOpen) {
-      this.animarAperturaChat();
-    } else {
-      this.animarCierreChat();
-    }
-  }
-
-  private animarCierreChat(): void {
-    const widget = document.querySelector('.chatbot-widget') as HTMLElement;
-    if (widget) {
-      widget.style.transform = 'translateY(100%) scale(0.8)';
-      widget.style.opacity = '0';
-      widget.style.display = 'none';
-    }
-  }
-
-  private animarAperturaChat(): void {
-    const widget = document.querySelector(
-      '.chatbot-widget'
-    ) as HTMLElement | null;
-    if (widget) {
-      widget.style.display = 'flex';
-      widget.style.transform = 'translateY(0) scale(1)';
-      widget.style.opacity = '1';
-    }
-  }
-
-  // ==================== SUBMIT Y PREPARACIÓN DE DATOS ====================
-  onSubmit(): void {
-    if (this.wizardForm.valid) {
-      this.isSubmitting = true;
-      this.submitError = '';
-
-      const formData = this.prepareFormData();
-      console.log(formData.get('color'));
-      this.chatbotService.updateConfig(this.wizardForm.value);
-
-      if (this.isEdit) {
-        this.sendToUpdate(formData);
-      }else{
-        this.sendToCreate(formData);
-      }
-      
-    }
-  }
-
-  private prepareFormData(): FormData {
-    const formData = new FormData();
-    const formValue = this.wizardForm.value;
-
-    // Información básica
-    formData.append('nombre', formValue.nombre || '');
-    formData.append('categoria', formValue.categoria || '');
-    formData.append('idioma', formValue.idioma || 'es');
-
-    // Avatar
-    if (formValue.avatar instanceof File) {
-      formData.append('avatar', formValue.avatar);
-    } else if (typeof formValue.avatar === 'string') {
-      formData.append('avatar_url', formValue.avatar);
-    }
-
-    // Configuración de estilo
-    formData.append('estilo', formValue.estilo || '');
-    formData.append('nivelTecnico', formValue.nivelTecnico?.toString() || '50');
-    formData.append('usoEmojis', formValue.usoEmojis || '');
-
-    // Información de la empresa
-    formData.append('nombreEmpresa', formValue.nombreEmpresa || '');
-    formData.append('sitioWeb', formValue.sitioWeb || '');
-    formData.append('descripcionEmpresa', formValue.descripcionEmpresa || '');
-    formData.append('horarioAtencion', formValue.horarioAtencion || '');
-    formData.append(
-      'informacionAdicional',
-      formValue.informacionAdicional || ''
-    );
-
-    // Mensajes
-    formData.append('mensajeBienvenida', formValue.mensajeBienvenida || '');
-    formData.append('mensajeNoDisponible', formValue.mensajeNoDisponible || '');
-    formData.append('mensajeAusencia', formValue.mensajeAusencia || '');
-    formData.append('color', formValue.color || '#2196F3');
-
-    // Respuestas rápidas
-    if (
-      formValue.respuestasRapidas &&
-      Array.isArray(formValue.respuestasRapidas)
-    ) {
-      const respuestasFiltradas = (
-        formValue.respuestasRapidas as string[]
-      ).filter((r: string) => r);
-      formData.append('respuestasRapidas', JSON.stringify(respuestasFiltradas));
-    }
-
-    formData.append('posicion', formValue.posicion || 'bottom-right');
-    formData.append('mostrarAvatar', formValue.mostrarAvatar ? '1' : '0');
-    formData.append(
-      'sonidoNotificacion',
-      formValue.sonidoNotificacion ? '1' : '0'
-    );
-    formData.append('tamanoWidget', formValue.tamanoWidget || 'mediano');
-
-    // Configuración avanzada
-    formData.append('objetivoPrincipal', formValue.objetivoPrincipal || '');
-    formData.append('preguntasFrecuentes', formValue.preguntasFrecuentes || '');
-    formData.append('temasExcluidos', formValue.temasExcluidos || '');
-
-    // Datos a capturar
-    if (formValue.datosCapturar && formValue.datosCapturar.length) {
-      formValue.datosCapturar.forEach((dato: string, index: number) => {
-        formData.append(`datosCapturar[${index}]`, dato);
-      });
-    }
-
-    formData.append('estadoActivacion', formValue.estadoActivacion || '');
-
-    return formData;
-  }
-
-  sendToCreate(formData: FormData): void {
-    this.chatbotService.saveChatbot(formData).subscribe({
-      next: (response) => {
-        this.handleSuccess(response);
-        this.chatbotId = response.data?.id || null;
-          setTimeout(
-            location.href = "/agents/my-agents", 
-            1500
-          );
-      },
-      error: (error) => {
-        this.handleError(error);
-      },
-    });
-  }
-
-  sendToUpdate(formData: FormData): void {
-    if (this.publicKey === null) {
-      this.handleError('Slug del agente no proporcionado para actualización.');
-      return;
-    }
-    this.chatbotService.updateChatbot(this.publicKey, formData).subscribe({
-      next: (response) => {
-        this.handleSuccess(response);
-        this.chatbotId = response.data?.id || null;
-          setTimeout(
-            location.href = "/agents/my-agents", 
-            1500
-          );
-      }
-      ,error: (error) => {
-        this.handleError(error);
-      },
-    });
-  }
-
-  private handleSuccess(response: any): void {
-    this.isSubmitting = false;
-    this.submitSuccess = true;
-    alert('Chatbot creado correctamente');
-  }
-
-  private handleError(error: any): void {
-    this.isSubmitting = false;
-    this.submitError = 'Error al guardar el chatbot';
-    console.error('Error al guardar el chatbot:', error);
-  }
-
-  // ==================== VALIDACIONES ====================
-  getCamposFaltantes(): string {
-    const camposFaltantes: string[] = [];
-
-    // Step 1
-    if (!this.wizardForm.get('nombre')?.valid)
-      camposFaltantes.push('Nombre del chatbot');
-    if (!this.wizardForm.get('categoria')?.valid)
-      camposFaltantes.push('Categoría');
-
-    // Step 2
-    if (!this.wizardForm.get('estilo')?.valid)
-      camposFaltantes.push('Estilo de comunicación');
-    if (!this.wizardForm.get('usoEmojis')?.valid)
-      camposFaltantes.push('Uso de emojis');
-
-    // Step 3
-    if (!this.wizardForm.get('nombreEmpresa')?.valid)
-      camposFaltantes.push('Nombre de la empresa');
-    if (!this.wizardForm.get('descripcionEmpresa')?.valid)
-      camposFaltantes.push('Descripción de la empresa');
-
-    // Step 5
-    if (!this.wizardForm.get('mensajeBienvenida')?.valid)
-      camposFaltantes.push('Mensaje de bienvenida');
-
-    // Step 6
-    if (!this.wizardForm.get('objetivoPrincipal')?.valid)
-      camposFaltantes.push('Objetivo principal');
-
-    // Step 8
-    if (!this.wizardForm.get('estadoActivacion')?.valid)
-      camposFaltantes.push('Estado de activación');
-
-    if (camposFaltantes.length === 0) {
-      return 'Todos los campos están completos ✅';
-    }
-
-    return `Campos requeridos faltantes:\n${camposFaltantes.join('\n')}`;
-  }
-
-  isStepValid(step: number): boolean {
-    switch (step) {
-      case 1:
-        return (
-          !!this.wizardForm.get('nombre')?.valid &&
-          !!this.wizardForm.get('categoria')?.valid
-        );
-      case 2:
-        return !!this.wizardForm.get('nombreEmpresa')?.valid;
-      case 3:
-        return !!this.wizardForm.get('estilo')?.valid;
-      case 4:
-        return !!this.wizardForm.get('mensajeBienvenida')?.valid;
-      case 5:
-        return !!this.wizardForm.get('color')?.valid;
-      case 6:
-        return !!this.wizardForm.get('objetivoPrincipal')?.valid;
-      case 7:
-        return true;
-      case 8:
-        return !!this.wizardForm.get('estadoActivacion')?.valid;
-      default:
-        return true;
-    }
-  }
-
-  // ==================== UTILIDADES ====================
-  probarChatbotDemo(): void {
-    alert(
-      '🚀 Demo interactiva del chatbot (en una implementación real, esto abriría una ventana de prueba)'
-    );
-  }
-
-  descargarConfiguracion(): void {
-    const config = this.wizardForm.value;
-    const configStr = JSON.stringify(config, null, 2);
-    const blob = new Blob([configStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `config-chatbot-${config.nombre || 'mi-chatbot'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  return err?.error?.message ?? null;
 }

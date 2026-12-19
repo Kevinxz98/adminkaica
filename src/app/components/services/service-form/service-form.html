@@ -1,0 +1,368 @@
+<form class="svc-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="row g-4">
+    <!-- ================= Columna principal ================= -->
+    <div class="col-xl-8">
+      <!-- 1. Tipo de agente -->
+      <div class="card custom-card">
+        <div class="card-header svc-card-header">
+          <span class="svc-step">1</span>
+          <div>
+            <div class="card-title">Tipo de agente</div>
+            <p class="svc-card-sub">Define por dónde atiende el agente y qué le pedimos al cliente al contratarlo.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="svc-channels" role="radiogroup" aria-label="Tipo de agente">
+            @for (c of channels; track c.value) {
+              <label class="svc-channel" [class.active]="form.controls.channel.value === c.value">
+                <input type="radio" formControlName="channel" [value]="c.value" class="visually-hidden" />
+                <span class="svc-channel-icon"><i [class]="c.icon"></i></span>
+                <span class="fw-semibold">{{ c.label }}</span>
+                <span class="fs-12 text-muted">{{ c.hint }}</span>
+                <i class="ri-checkbox-circle-fill svc-channel-check"></i>
+              </label>
+            }
+          </div>
+          @if (mode() === 'edit' && initial()?.channel && form.controls.channel.value !== initial()?.channel) {
+            <div class="alert alert-warning-transparent fs-12 mt-3 mb-0">
+              <i class="ri-error-warning-line me-1"></i>
+              Los agentes que tus clientes ya contrataron conservan su canal; el cambio aplica a las nuevas contrataciones.
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- 2. Información básica -->
+      <div class="card custom-card">
+        <div class="card-header svc-card-header">
+          <span class="svc-step">2</span>
+          <div>
+            <div class="card-title">Información básica</div>
+            <p class="svc-card-sub">El nombre y el resumen son lo primero que ven tus clientes.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="mb-4">
+            <label for="svc-name" class="form-label">Nombre del servicio <span class="text-danger">*</span></label>
+            <input
+              id="svc-name"
+              type="text"
+              class="form-control form-control-lg"
+              formControlName="name"
+              placeholder="Ej: Agente de Ventas"
+              maxlength="255"
+              [class.is-invalid]="showError('name')"
+            />
+            @if (showError('name')) {
+              <div class="invalid-feedback">Escribe el nombre del servicio.</div>
+            } @else {
+              <div class="svc-hint">
+                <i class="ri-link-m"></i>
+                Identificador: <code>{{ slug() || 'se-genera-con-el-nombre' }}</code>
+              </div>
+            }
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-end">
+              <label for="svc-lead" class="form-label">Resumen <span class="text-danger">*</span></label>
+              <span
+                class="svc-counter"
+                [class.text-warning]="leadLength() > leadRecommended"
+              >{{ leadLength() }} / {{ leadRecommended }} recomendados</span>
+            </div>
+            <textarea
+              id="svc-lead"
+              class="form-control"
+              rows="3"
+              formControlName="lead"
+              placeholder="Una o dos frases que expliquen qué hace el agente. Ej: Atiende a tus clientes 24/7 y cierra ventas por WhatsApp."
+              [class.is-invalid]="showError('lead')"
+            ></textarea>
+            @if (showError('lead')) {
+              <div class="invalid-feedback">Escribe un resumen corto del servicio.</div>
+            } @else {
+              <div class="svc-hint">Aparece en la tarjeta del agente, debajo del nombre.</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Descripción -->
+      <div class="card custom-card">
+        <div class="card-header svc-card-header">
+          <span class="svc-step">3</span>
+          <div>
+            <div class="card-title">Descripción completa</div>
+            <p class="svc-card-sub">Se muestra al pulsar "Leer más". Usa títulos y listas para que se lea fácil.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="svc-editor" [class.invalid]="showError('description')">
+            <quill-editor
+              formControlName="description"
+              placeholder="Cuenta qué hace el agente, para quién es y qué resultados ofrece..."
+              [modules]="quillModules"
+              (onContentChanged)="onContentChanged($event)"
+              (onBlur)="form.controls.description.markAsTouched()"
+            ></quill-editor>
+          </div>
+          <div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
+            @if (showError('description')) {
+              <span class="text-danger fs-12">Escribe la descripción del servicio.</span>
+            } @else {
+              <span class="svc-hint mt-0"><i class="ri-image-line"></i> Puedes pegar imágenes; se suben al guardar.</span>
+            }
+            <span class="svc-counter">{{ wordCount() }} {{ wordCount() === 1 ? 'palabra' : 'palabras' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Características -->
+      <div class="card custom-card">
+        <div class="card-header svc-card-header">
+          <span class="svc-step">4</span>
+          <div class="flex-fill">
+            <div class="card-title">Características</div>
+            <p class="svc-card-sub">Lo que incluye el servicio. Arrastra para cambiar el orden.</p>
+          </div>
+          <span class="badge bg-primary-transparent">{{ featuresArray.length }}</span>
+        </div>
+        <div class="card-body">
+          @if (featuresArray.length) {
+            <ul class="svc-features" cdkDropList (cdkDropListDropped)="dropFeature($event)" formArrayName="features">
+              @for (ctrl of featuresArray.controls; track ctrl; let i = $index) {
+                <li class="svc-feature" cdkDrag cdkDragLockAxis="y">
+                  <span class="svc-feature-handle" cdkDragHandle title="Arrastrar para ordenar">
+                    <i class="ri-draggable"></i>
+                  </span>
+                  <span class="svc-feature-check"><i class="ri-check-line"></i></span>
+                  <input
+                    type="text"
+                    class="form-control svc-feature-input"
+                    [formControlName]="i"
+                    [attr.aria-label]="'Característica ' + (i + 1)"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-icon btn-danger-light"
+                    (click)="removeFeature(i)"
+                    title="Eliminar"
+                  >
+                    <i class="ri-delete-bin-6-line"></i>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="svc-empty">
+              <span class="avatar avatar-md avatar-rounded bg-primary-transparent mb-2">
+                <i class="ri-list-check-3 fs-18"></i>
+              </span>
+              <p class="mb-0 fw-medium">Aún no hay características</p>
+              <p class="mb-0 fs-12 text-muted">Agrega la primera abajo, por ejemplo "Respuestas 24/7".</p>
+            </div>
+          }
+
+          <div class="input-group mt-3">
+            <span class="input-group-text"><i class="ri-add-line"></i></span>
+            <input
+              type="text"
+              class="form-control"
+              [formControl]="newFeature"
+              placeholder="Escribe una característica y pulsa Enter"
+              (keydown.enter)="addFeature($event)"
+            />
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="addFeature()"
+              [disabled]="!newFeature.value.trim()"
+            >
+              Agregar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= Columna lateral ================= -->
+    <div class="col-xl-4">
+      <div class="svc-aside">
+        <!-- Imagen -->
+        <div class="card custom-card">
+          <div class="card-header">
+            <div class="card-title">Imagen</div>
+          </div>
+          <div class="card-body">
+            <label
+              class="svc-dropzone"
+              [class.dragging]="dragging()"
+              [class.has-image]="previewImage()"
+              (dragover)="onDragOver($event)"
+              (dragleave)="dragging.set(false)"
+              (drop)="onDrop($event)"
+            >
+              <input type="file" accept="image/png,image/jpeg" (change)="onFileInput($event)" hidden />
+              @if (previewImage(); as img) {
+                <img [src]="img" alt="Imagen del servicio" class="svc-dropzone-img" />
+                <span class="svc-dropzone-overlay"><i class="ri-image-edit-line"></i> Cambiar imagen</span>
+              } @else {
+                <span class="avatar avatar-lg avatar-rounded bg-primary-transparent mb-2">
+                  <i class="ri-upload-cloud-2-line fs-24"></i>
+                </span>
+                <span class="fw-medium">Arrastra una imagen o <span class="text-primary">búscala</span></span>
+                <span class="fs-12 text-muted">JPG o PNG, máximo 2 MB. Mejor cuadrada.</span>
+              }
+            </label>
+            @if (imageError()) {
+              <div class="text-danger fs-12 mt-2"><i class="ri-error-warning-line"></i> {{ imageError() }}</div>
+            }
+            @if (imageFile(); as f) {
+              <div class="d-flex align-items-center justify-content-between mt-2 fs-12">
+                <span class="text-truncate text-muted" [title]="f.name">
+                  <i class="ri-file-image-line"></i> {{ f.name }}
+                </span>
+                <button type="button" class="btn btn-sm btn-link text-danger p-0" (click)="removeImage()">
+                  {{ mode() === 'edit' ? 'Deshacer' : 'Quitar' }}
+                </button>
+              </div>
+            } @else if (mode() === 'edit' && currentImageUrl()) {
+              <div class="fs-12 text-muted mt-2">Imagen actual. Sube otra para reemplazarla.</div>
+            }
+          </div>
+        </div>
+
+        <!-- Precio y estado -->
+        <div class="card custom-card">
+          <div class="card-header">
+            <div class="card-title">Precio</div>
+          </div>
+          <div class="card-body">
+            <label for="svc-price" class="form-label">Precio mensual <span class="text-danger">*</span></label>
+            <div class="input-group" [class.has-validation]="showError('price_monthly')">
+              <span class="input-group-text">$</span>
+              <input
+                id="svc-price"
+                type="number"
+                class="form-control"
+                formControlName="price_monthly"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                [class.is-invalid]="showError('price_monthly')"
+              />
+              <span class="input-group-text">/ mes</span>
+              @if (showError('price_monthly')) {
+                <div class="invalid-feedback">Indica un precio de 0 o más.</div>
+              }
+            </div>
+            <div class="svc-yearly">
+              <i class="ri-calendar-check-line"></i>
+              @if (yearly(); as y) {
+                <span>Plan anual: <strong>${{ y | number: '1.0-2' }}</strong>&nbsp;<span class="text-muted">(11 meses, 1 gratis)</span></span>
+              } @else {
+                <span class="text-muted">El plan anual se calcula solo: 11 meses.</span>
+              }
+            </div>
+
+            @if (mode() === 'edit') {
+              <hr />
+              <div class="form-check form-switch d-flex align-items-center justify-content-between ps-0">
+                <label class="form-check-label" for="svc-status">
+                  <span class="fw-medium d-block">Publicado</span>
+                  <span class="fs-12 text-muted">Si lo desactivas, los clientes no lo verán.</span>
+                </label>
+                <input
+                  id="svc-status"
+                  class="form-check-input ms-3"
+                  type="checkbox"
+                  role="switch"
+                  [checked]="form.controls.status.value === 'active'"
+                  (change)="form.controls.status.setValue($any($event.target).checked ? 'active' : 'inactive')"
+                />
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Vista previa -->
+        <div class="card custom-card">
+          <div class="card-header justify-content-between">
+            <div class="card-title">Vista previa</div>
+            <span class="fs-11 text-muted">Así se verá en "Agentes disponibles"</span>
+          </div>
+          <div class="card-body">
+            <div class="svc-preview">
+              <div class="d-flex align-items-start gap-3">
+                <span class="avatar avatar-lg avatar-rounded svc-preview-avatar">
+                  @if (previewImage(); as img) {
+                    <img [src]="img" alt="" />
+                  } @else {
+                    <i class="ri-robot-2-line fs-20"></i>
+                  }
+                </span>
+                <div class="flex-fill min-w-0">
+                  <div class="d-flex align-items-center justify-content-between gap-2">
+                    <p class="mb-0 fw-semibold text-truncate">{{ form.controls.name.value || 'Nombre del servicio' }}</p>
+                    @if (form.controls.status.value === 'active') {
+                      <span class="badge bg-success">Activo</span>
+                    } @else {
+                      <span class="badge bg-light text-muted">Inactivo</span>
+                    }
+                  </div>
+                  <p class="mb-0 fs-12 text-muted svc-preview-lead">
+                    {{ form.controls.lead.value || 'Aquí aparecerá el resumen del servicio.' }}
+                  </p>
+                </div>
+              </div>
+              @if (previewFeatures().length) {
+                <ul class="svc-preview-features">
+                  @for (f of previewFeatures().slice(0, 4); track $index) {
+                    <li><i class="ri-check-line text-success"></i> {{ f }}</li>
+                  }
+                  @if (previewFeatures().length > 4) {
+                    <li class="text-muted">+{{ previewFeatures().length - 4 }} más</li>
+                  }
+                </ul>
+              }
+              <div class="svc-preview-price">
+                @if (form.controls.price_monthly.value !== null && form.controls.price_monthly.value !== undefined) {
+                  <span class="fs-18 fw-semibold">${{ form.controls.price_monthly.value | number: '1.0-2' }}</span>
+                  <span class="text-muted fs-12">/ mes</span>
+                } @else {
+                  <span class="text-muted fs-12">Sin precio</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Barra de acciones ================= -->
+  <div class="svc-actions">
+    <div class="svc-actions-status">
+      @if (missing().length) {
+        <i class="ri-error-warning-line" [class.text-danger]="submitted()" [class.text-warning]="!submitted()"></i>
+        <span>Falta: {{ missing().join(', ') }}</span>
+      } @else {
+        <i class="ri-checkbox-circle-line text-success"></i>
+        <span>Todo listo para {{ mode() === 'edit' ? 'guardar' : 'crear' }}</span>
+      }
+    </div>
+    <div class="d-flex gap-2">
+      <a routerLink="/services/view-service" class="btn btn-light">Cancelar</a>
+      <button type="submit" class="btn btn-primary btn-wave" [disabled]="saving()">
+        @if (saving()) {
+          <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+          Guardando...
+        } @else {
+          <i class="ri-save-3-line me-1"></i>
+          {{ mode() === 'edit' ? 'Guardar cambios' : 'Crear servicio' }}
+        }
+      </button>
+    </div>
+  </div>
+</form>

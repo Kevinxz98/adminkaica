@@ -1,234 +1,174 @@
-<app-breadcrumb
-  title="Agentes"
-  [subtitle]="false"
-  active_item="Mis Agentes"
-></app-breadcrumb>
-<hr class="d-md-none">
-<!-- Start::row-2 -->
-<div class="row">
-  <div class="col-xl-12 p-0 p-md-3">
+<app-breadcrumb title="Agentes" [subtitle]="false" active_item="Mis agentes"></app-breadcrumb>
+
+<div class="ma">
+  <div class="ma-head">
+    <p class="mb-0 text-muted">Revisa, prueba y administra los agentes que has contratado.</p>
+    <a routerLink="/agents/view-agents" class="btn btn-primary btn-wave">
+      <i class="ri-add-line me-1"></i> Contratar agente
+    </a>
+  </div>
+
+  @if (loading()) {
+    <div class="ma-grid">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="card custom-card ma-card ma-skeleton">
+          <div class="card-body">
+            <div class="d-flex gap-3 align-items-center mb-4">
+              <span class="sk sk-circle"></span>
+              <div class="flex-fill"><span class="sk w-75 mb-2"></span><span class="sk w-50"></span></div>
+            </div>
+            <span class="sk w-100 mb-2"></span><span class="sk w-75 mb-4"></span>
+            <span class="sk sk-btn"></span>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (loadError()) {
     <div class="card custom-card">
-      <div class="desktop-table d-none d-md-block">
-      <div class="card-header justify-content-between border-bottom-1">
-        <!-- Search Bar -->
-        <div class="products-search-input mb-sm-0 mb-1">
-          <input
-            class="form-control"
-            type="search"
-            (input)="onTableWithSearchChange($event)"
-            id="search-input"
-            placeholder="Search Agent"
-            aria-label="search-product"
-          />
-        </div>
-      </div>
-      </div>
-      <!-- Table inside the card-body -->
-      <div class="card-body p-0">
-        <div id="product-table" class="grid-card-table table-responsive">
-          
-          <ng-template #selectAllTemplate2 let-changeEvent>
-            <label class="ngx-form-checkbox">
-              <input
-                type="checkbox"
-                [checked]="allSelected"
-                (click)="changeEvent()"
-              />
-              <i
-                class="ngx-form-icon custom-checkbox-color"
-                id="selectAllCheckbox2"
-              ></i>
-            </label>
-          </ng-template>
-        
-          @if (agentes$ | async; as agentes) {
-            <div class="desktop-table d-none d-md-block">
-          <ngx-table
-            #table
-            [configuration]="configuration"
-            [data]="agentes"
-            [columns]="columns"
-            [selectAllTemplate]="selectAllTemplate2"
-            (event)="tableEventEmitted($event)"
-          >
-            <ng-template let-row>
-              <td>
-                <label class="ngx-form-checkbox">
-                  <input type="checkbox" [(ngModel)]="row.selected" />
-                  <i class="ngx-form-icon custom-checkbox-color"></i>
-                </label>
-              </td>
-
-              <td>
-                <a
-                [routerLink]="['/agents/my-agents', row.public_key, 'statistics']"
-                >
-                  <div
-                    class="d-flex align-items-center gap-3 position-relative"
-                  >
-                    <div class="lh-1">
-                      <span class="avatar avatar-lg bg-light">
-                        <!-- Si hay avatar, mostrar imagen -->
-                        @if(row.avatar){
-                        <img [src]="row.avatar" alt="Avatar del agente" />
-                        }@else {
-                        <span
-                          class="avatar avatar-lg"
-                          [ngStyle]="{ 'background': row.color || '#6c757d', 'color': textColor(row.color)}"
-                        >
-                          {{ row.nombre.charAt(0).toUpperCase() }}
-                        </span>
-                        }
-                      </span>
-                    </div>
-                    <div>
-                      <span class="d-block fw-semibold">{{ row.nombre }}</span>
-                      <span class="text-muted fs-13"
-                        >{{ row.objetivoPrincipal === 'Todos los anteriores' ? 'Todos los servicios' : row.objetivoPrincipal }}</span
-                      >
-                    </div>
-                  </div>
-                </a>
-              </td>
-
-              <td><span>{{ row.nombreEmpresa }}</span></td>
-              <td>
-                <span [class]="statusLabel(row.Status).color">
-                  {{ statusLabel(row.Status).text }}
-                </span>
-              </td>
-
-              <td>
-                <spk-dropdowns
-                  [Customclass]="'dropdown '"
-                  [Icon]="true"
-                  [IconClass]="'fe fe-more-vertical'"
-                  [class]="'btn btn-icon btn-sm btn-primary-light border no-caret'"
-                  [Menuclass]="'dropdown-menu '"
-                >
-                  <li>
-                    <a
-                    [routerLink]="['/agents/test-agent', row.public_key]"
-                      class="dropdown-item"
-                    >
-                      <i class="bi bi-arrow-up-right-square me-2"></i> Probar
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                    [routerLink]="['/agents/my-agents', row.public_key, 'statistics']"
-                      class="dropdown-item"
-                    >
-                      <i class="bi bi-eye me-2"></i> Detalles
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      class="dropdown-item"
-                      [routerLink]="['/agents/my-agents', row.public_key, 'edit']"
-                    >
-                      <i class="ri-pencil-line me-2"></i> Editar
-                    </a>
-                  </li>
-                  <li>
-                    <a class="dropdown-item btn-{{row.Status}}"
-                    (click)="toggleServiceStatus(row.public_key, row.Status)"
-                    >
-                      <i class="ri-shut-down-line me-2"></i>
-                      {{ row.Status === 'Activo' ? 'Desactivar' : 'Activar'}}
-                    </a>
-                  </li>
-                  <li>
-                    <a class="dropdown-item btn-delete" (click)="deleteAgent(row.public_key)">
-                      <i class="ri-delete-bin-line me-2"></i> Eliminar
-                    </a>
-                  </li>
-                  
-                </spk-dropdowns>
-              </td>
-            </ng-template>
-          </ngx-table>
-          </div>  
-          <div class="d-md-none mobile-agent-cards">
-            <div *ngFor="let row of agentes$ | async" class="agent-card">
-              <!-- HEADER -->
-              <div class="agent-card-header">
-                <button (click)="deleteAgent(row.public_key)" 
-                  class="btn btn-sm btn-danger position-absolute" 
-                  style="right: 5px; top: 4px;">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-                <div class="avatar-wrapper">
-                  @if(row.avatar){
-                  <img [src]="row.avatar" alt="Avatar" />
-                  }@else{
-                  <span
-                    class="avatar-initial"
-                    [ngStyle]="{ 'background': row.color || '#6c757d', 'color': textColor(row.color)}"
-                  >
-                    {{ row.nombre.charAt(0).toUpperCase() }}
-                  </span>
-                  }
-                </div>
-
-                <div class="agent-info">
-                  <div class="agent-name">{{ row.nombre }}</div>
-                  <div class="agent-company">{{ row.nombreEmpresa }}</div>
-                </div>
-
-                <div
-                  class="agent-status"
-                  [class]="statusLabel(row.Status).color"
-                >
-                  {{ statusLabel(row.Status).text }}
-                </div>
-              </div>
-
-              <!-- BODY -->
-              <div class="agent-card-body">
-                <div class="label">Objetivo principal</div>
-                <div class="value">
-                  {{ row.objetivoPrincipal === 'Todos los anteriores' ? 'Todos los servicios' : row.objetivoPrincipal }}
-                </div>
-              </div>
-
-              <!-- FOOTER -->
-              <div class="agent-card-actions">
-                <button
-                  class="btn-edit"
-                  [routerLink]="['/agents/my-agents', row.public_key, 'edit']"
-                >
-                  Editar
-                </button>
-
-                <button 
-                [routerLink]="['/agents/my-agents', row.public_key, 'statistics']"
-                class="btn-ver" >Ver</button>
-                <button [routerLink]="['/agents/test-agent', row.public_key]" class="btn-probar" >Probar</button>
-
-                <button class="btn-toggle btn-{{row.Status}}"
-                (click)="toggleServiceStatus(row.public_key, row.Status)"
-                >
-                  {{ row.Status === 'Activo' ? 'Desactivar' : 'Activar' }}
-                </button>
-              </div>
-            </div>
-          </div>
-          } @else {
-          <div class="text-center p-5">
-            <div
-              class="spinner-border text-primary"
-              role="status"
-              style="width: 3rem; height: 3rem"
-            >
-              <span class="visually-hidden">Cargando...</span>
-            </div>
-            <p class="mt-3 fw-semibold">Cargando servicios...</p>
-          </div>
-          }
-        </div>
+      <div class="card-body ma-empty">
+        <span class="ma-empty-icon bg-danger-transparent text-danger"><i class="ri-wifi-off-line"></i></span>
+        <h5 class="fw-semibold">No pudimos cargar tus agentes</h5>
+        <p class="text-muted">Revisa tu conexión e inténtalo de nuevo.</p>
+        <button type="button" class="btn btn-primary" (click)="load()"><i class="ri-refresh-line me-1"></i> Reintentar</button>
       </div>
     </div>
-  </div>
+  } @else if (!agents().length) {
+    <div class="card custom-card">
+      <div class="card-body ma-empty">
+        <span class="ma-empty-icon"><i class="ri-robot-2-line"></i></span>
+        <h5 class="fw-semibold">Aún no tienes agentes</h5>
+        <p class="text-muted mx-auto" style="max-width: 26rem">
+          Elige un agente, configúralo en pocos pasos y empieza a atender a tus clientes las 24 horas.
+        </p>
+        <a routerLink="/agents/view-agents" class="btn btn-primary"><i class="ri-store-2-line me-1"></i> Ver agentes disponibles</a>
+      </div>
+    </div>
+  } @else {
+    <!-- Resumen / filtro por estado -->
+    <div class="ma-stats">
+      @for (s of [
+        { k: 'all', l: 'Todos', i: 'ri-robot-2-line', c: counts().all },
+        { k: 'active', l: 'Activos', i: 'ri-checkbox-circle-line', c: counts().active },
+        { k: 'paused', l: 'Inactivos', i: 'ri-pause-circle-line', c: counts().paused },
+        { k: 'draft', l: 'Borradores', i: 'ri-draft-line', c: counts().draft }
+      ]; track s.k) {
+        <button type="button" class="ma-stat" [class]="'ma-stat-' + s.k" [class.active]="statusFilter() === s.k"
+          (click)="statusFilter.set($any(s.k))" [attr.aria-pressed]="statusFilter() === s.k">
+          <span class="ma-stat-icon"><i [class]="s.i"></i></span>
+          <span>
+            <span class="ma-stat-num">{{ s.c }}</span>
+            <span class="ma-stat-label">{{ s.l }}</span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <!-- Búsqueda y canal -->
+    <div class="ma-toolbar">
+      <div class="ma-search">
+        <i class="ri-search-line"></i>
+        <input type="search" class="form-control" placeholder="Buscar por nombre o negocio" aria-label="Buscar agente"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+      </div>
+      @if (usedChannels().length > 1) {
+        <div class="ma-segmented" role="group" aria-label="Filtrar por canal">
+          <button type="button" [class.active]="channelFilter() === 'all'" (click)="channelFilter.set('all')">Todos</button>
+          @for (ch of usedChannels(); track ch) {
+            <button type="button" [class.active]="channelFilter() === ch" (click)="channelFilter.set(ch)">
+              <i [class]="channels[ch].icon"></i> {{ channels[ch].label }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    @if (!filtered().length) {
+      <div class="card custom-card">
+        <div class="card-body ma-empty py-4">
+          <span class="ma-empty-icon"><i class="ri-search-eye-line"></i></span>
+          <h6 class="fw-semibold">Ningún agente coincide</h6>
+          <button type="button" class="btn btn-sm btn-primary-light" (click)="clearFilters()">Quitar filtros</button>
+        </div>
+      </div>
+    } @else {
+      <div class="ma-grid">
+        @for (a of filtered(); track a.public_key) {
+          <article class="card custom-card ma-card" [class.is-busy]="busy() === a.public_key" [style.--agent]="a.color || 'var(--primary-color)'">
+            <div class="card-body">
+              <div class="ma-card-top">
+                <a class="ma-avatar" [routerLink]="['/agents/my-agents', a.public_key, 'statistics']" tabindex="-1"
+                  [style.background]="a.avatarUrl ? null : a.color || 'var(--primary-color)'" [style.color]="textColor(a.color)">
+                  @if (a.avatarUrl) { <img [src]="a.avatarUrl" alt="" /> } @else { {{ initial(a) }} }
+                  <span class="ma-avatar-dot" [class]="status(a).cls"></span>
+                </a>
+                <div class="min-w-0 flex-fill">
+                  <a class="ma-name" [routerLink]="['/agents/my-agents', a.public_key, 'statistics']">{{ a.nombre }}</a>
+                  <div class="ma-company">{{ a.nombreEmpresa }}</div>
+                </div>
+
+                <div class="ma-menu">
+                  <button type="button" class="btn btn-icon btn-sm btn-light" (click)="toggleMenu(a.public_key, $event)"
+                    [attr.aria-expanded]="openMenu() === a.public_key" aria-label="Más opciones">
+                    <i class="ri-more-2-fill"></i>
+                  </button>
+                  @if (openMenu() === a.public_key) {
+                    <div class="ma-menu-list" (click)="$event.stopPropagation()">
+                      <a [routerLink]="['/agents/my-agents', a.public_key, 'edit']"><i class="ri-settings-3-line"></i> Editar configuración</a>
+                      <button type="button" (click)="toggleStatus(a)">
+                        @if (a.estadoActivacion === 'Activo') {
+                          <i class="ri-pause-circle-line"></i> Desactivar
+                        } @else {
+                          <i class="ri-play-circle-line"></i> Activar
+                        }
+                      </button>
+                      <hr />
+                      <button type="button" class="text-danger" (click)="remove(a)"><i class="ri-delete-bin-line"></i> Eliminar</button>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <div class="ma-badges">
+                <span class="ma-status" [class]="status(a).cls"><span class="dot"></span>{{ status(a).label }}</span>
+                <span class="ma-channel"><i [class]="channels[a.channel].icon"></i> {{ channels[a.channel].label }}</span>
+              </div>
+
+              <dl class="ma-meta">
+                <div>
+                  <dt><i class="ri-focus-3-line"></i> Objetivo</dt>
+                  <dd>{{ objective(a) || '—' }}</dd>
+                </div>
+                @if (a.phone) {
+                  <div>
+                    <dt><i class="ri-whatsapp-line"></i> Número</dt>
+                    <dd>{{ a.phone }}</dd>
+                  </div>
+                }
+                <div>
+                  <dt><i class="ri-calendar-line"></i> Contratado</dt>
+                  <dd>{{ a.created_at | date: 'dd/MM/yyyy' }}</dd>
+                </div>
+              </dl>
+
+              <div class="ma-actions">
+                <a class="btn btn-primary btn-wave ma-details" [routerLink]="['/agents/my-agents', a.public_key, 'statistics']">
+                  <i class="ri-bar-chart-box-line me-1"></i> Ver detalles
+                </a>
+                <a class="btn btn-primary-light" [routerLink]="['/agents/test-agent', a.public_key]" title="Probar el agente">
+                  <i class="ri-chat-3-line me-1"></i> Probar
+                </a>
+                <a class="btn btn-icon btn-light" [routerLink]="['/agents/my-agents', a.public_key, 'edit']" title="Editar configuración"
+                  aria-label="Editar configuración">
+                  <i class="ri-pencil-line"></i>
+                </a>
+              </div>
+            </div>
+            @if (busy() === a.public_key) {
+              <div class="ma-busy"><span class="spinner-border spinner-border-sm text-primary"></span></div>
+            }
+          </article>
+        }
+      </div>
+    }
+  }
 </div>
-<!-- End::row-2 -->

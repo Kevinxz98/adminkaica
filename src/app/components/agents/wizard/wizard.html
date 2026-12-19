@@ -1,467 +1,704 @@
-<div class="wizard-container">
-  <!-- Progress Bar -->
-  <div class="progress-container">
-    <div class="step-indicators">
-      <div *ngFor="let step of [1,2,3,4,5,6,7,8]" [class.active]="step === currentStep"
-        [class.completed]="step < currentStep" class="step-indicator" (click)="goToStep(step)">
-        <span class="step-number">{{step}}</span>
+<div class="wz" [formGroup]="form">
+  @if (loading()) {
+    <div class="card custom-card">
+      <div class="card-body text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-3 mb-0 text-muted">Preparando la configuración...</p>
       </div>
     </div>
-
-    <div class="progress-bar-vertical">
-      <div class="progress-vertical" [style.height]="((currentStep - 1) / (totalSteps - 1)) * 100 + '%'"></div>
-    </div>
-  </div>
-
-  <!-- Step Content -->
-  <form class="col-xl-10 col-md-10 col-sm-12" [formGroup]="wizardForm" (ngSubmit)="onSubmit()">
-    <!-- STEP 1: Información General -->
-    <div *ngIf="currentStep === 1" class="step-content">
-      <h2>Información General - {{agentName}}</h2>
-      <hr>
-      <div class="form-group">
-        <label>¿Cómo quieres llamar tu chatbot?</label>
-        <input type="text" formControlName="nombre" class="form-control" placeholder="Nombre del asistente" />
-      </div>
-
-      <div class="form-group">
-        <label>¿En qué categoría encaja mejor tu negocio?</label>
-        <select formControlName="categoria" class="form-control">
-          <option value="">Selecciona una categoría</option>
-          <option *ngFor="let cat of categorias" [value]="cat">{{cat}}</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>¿En qué idioma va a responder tu chatbot?</label>
-        <select formControlName="idioma" class="form-control">
-          <option value="es">Español</option>
-          <option value="en">Inglés</option>
-          <option value="fr">Francés</option>
-          <option value="de">Alemán</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>¿Quieres subir un avatar o logo para tu bot? (Opcional)</label>
-        <file-pond #myPond [options]="singlepondOptions" class="single-fileupload"
-          [files]="companyLogo ? [{ source: companyLogo, options: { type: 'local' }}] : []" (oninit)="pondHandleInit()"
-          (onaddfile)="pondHandleAddFile($event)" (onactivatefile)="pondHandleActivateFile($event)">
-        </file-pond>
-        <small>Consejo: No uses tu logo de avatar</small>
+  } @else if (loadError(); as e) {
+    <div class="card custom-card">
+      <div class="card-body text-center py-5">
+        <span class="avatar avatar-xl avatar-rounded bg-danger-transparent mb-3"><i class="ri-error-warning-line fs-28"></i></span>
+        <h5 class="fw-semibold">{{ e }}</h5>
+        <a routerLink="/agents/view-agents" class="btn btn-primary mt-2">Ver agentes disponibles</a>
       </div>
     </div>
-    <!-- STEP 3: Informacion de la empresa -->
-    <div *ngIf="currentStep === 2" class="step-content">
-      <h2>Información de la empresa</h2>
-      <hr>
-      <div class="form-group">
-        <label>Nombre de la empresa:</label>
-        <input type="text" formControlName="nombreEmpresa" class="form-control" placeholder="Nombre de la empresa" />
-      </div>
-
-      <div class="form-group">
-        <label>Sitio web de la empresa:</label>
-        <input type="text" formControlName="sitioWeb" class="form-control" placeholder="https://www.ejemplo.com"/>
-      </div>
-
-      <div class="form-group">
-        <label>Descripción breve de la empresa:</label>
-        <textarea formControlName="descripcionEmpresa" class="form-control" rows="3"
-          placeholder="Describe brevemente tu empresa"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Horario de atención al cliente:</label>
-        <input type="text" formControlName="horarioAtencion" class="form-control" placeholder="Lun-Vie 9:00-18:00" />
-      </div>
-      <div class="form-group">
-        <label>Información adicional relevante:</label>
-        <textarea formControlName="informacionAdicional" class="form-control" rows="3"
-          placeholder="Cualquier otra información que el bot deba conocer"></textarea>
-      </div>
-    </div>
-
-    <!-- STEP 2: Tono y Personalidad -->
-    <div *ngIf="currentStep === 3" class="step-content">
-      <h2>Tono y Personalidad</h2>
-      <hr>
-      <div class="form-group">
-        <label>¿Qué estilo prefieres?</label>
-        <select formControlName="estilo" class="form-control">
-          <option value="">Selecciona un estilo</option>
-          <option *ngFor="let estilo of estilos" [value]="estilo">
-            {{estilo}}
-          </option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>¿Qué tan técnico debe ser el chatbot?
-          ({{wizardForm.get('nivelTecnico')?.value}}%)</label>
-        <input type="range" formControlName="nivelTecnico" min="0" max="100" class="form-range" />
-        <div class="slider-labels">
-          <span>0% = cero tecnicismos</span>
-          <span>100% = súper técnico</span>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>¿Quieres que el chatbot use emojis?</label>
-        <select formControlName="usoEmojis" class="form-control">
-          <option value="">Selecciona una opción</option>
-          <option *ngFor="let opcion of usoEmojisOptions" [value]="opcion">
-            {{opcion}}
-          </option>
-        </select>
-      </div>
-    </div>
-
-    <!-- STEP 3: Mensajes Automáticos -->
-    <div *ngIf="currentStep === 4" class="step-content">
-      <h2>Mensajes Automáticos</h2>
-      <hr>
-      <div class="form-group">
-        <label class="d-inline-block">Mensaje de bienvenida: </label>
-        <button class="btn btn-sm btn-warning mx-2" type="button" (click)="generateWelcomeMessage()">
-          <i class="bi bi-stars"></i> Generar Ejemplo
-        </button>
-        <textarea formControlName="mensajeBienvenida" class="form-control" rows="2"
-          placeholder="¿Qué quieres que el bot diga cuando alguien inicia una conversación?"></textarea>
-      </div>
-
-      <div class="form-group">
-        <label>Mensaje cuando no estás disponible:</label>
-        <textarea formControlName="mensajeNoDisponible" class="form-control" rows="2"
-          placeholder="¿Qué debe responder el bot si alguien escribe fuera de horario?"></textarea>
-      </div>
-
-      <div class="form-group">
-        <label>Mensaje por ausencia temporal:</label>
-        <textarea formControlName="mensajeAusencia" class="form-control" rows="2"
-          placeholder="Si no puedes responder por un momento, ¿qué debe decir?"></textarea>
-      </div>
-
-      <div class="form-group">
-        <label>Respuestas rápidas (opcional):</label>
-        <div formArrayName="respuestasRapidas">
-          <div *ngFor="let respuesta of respuestasRapidas.controls; let i = index" class="respuesta-rapida">
-            <input [formControlName]="i" class="form-control" placeholder="Ej: Horarios, Tarifas, etc." />
-            <button type="button" (click)="removeRespuestaRapida(i)" class="btn-remove">
-              ×
-            </button>
-          </div>
-        </div>
-        <button type="button" (click)="addRespuestaRapida()" class="btn-add">
-          + Agregar respuesta rápida
+  } @else if (saved()) {
+    <!-- ================= Éxito ================= -->
+    <div class="card custom-card wz-success">
+      <div class="card-body text-center">
+        <span class="wz-success-icon"><i class="ri-check-line"></i></span>
+        <h3 class="fw-bold mb-2">
+          {{ isEdit ? 'Cambios guardados' : '¡Listo! Creamos a ' + (form.controls.nombre.value || 'tu agente') }}
+        </h3>
+        <p class="text-muted mb-4 mx-auto" style="max-width: 32rem">
+          @if (isEdit) {
+            Actualizamos la configuración de tu agente.
+          } @else if (channel() === 'web') {
+            Lo encontrarás en "Mis agentes", donde puedes revisar sus conversaciones y estadísticas.
+          } @else {
+            Guardamos su configuración. Lo encontrarás en "Mis agentes"; la conexión con {{ meta().noun }} se completa desde allí.
+          }
+        </p>
+        <button type="button" class="btn btn-primary btn-lg" (click)="goToMyAgents()">
+          Ir a mis agentes <i class="ri-arrow-right-line ms-1"></i>
         </button>
       </div>
     </div>
-
-    <!-- STEP 4: Canales de comunicación -->
-    <div *ngIf="currentStep === 5" class="step-content">
-      <h2>Configurar Visual</h2>
-      <p>Recuerda que estas configuraciones las puedes editar cuando desees</p>
-      <hr>
-      <div class="form-group">
-        <label>Color del widget del chatbot:</label>
-        <input type="color" formControlName="color" class="form-control form-control-color" />
-      </div>
-      <div class="form-group">
-        <label>Posición del widget en la pantalla:</label>
-        <select formControlName="posicion" class="form-control">
-          <option value="bottom-right">Abajo a la derecha</option>
-          <option value="bottom-left">Abajo a la izquierda</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>
-          <input type="checkbox" formControlName="mostrarAvatar" />
-          Mostrar avatar del bot en el widget
-        </label>
-      </div>
-      <div class="form-group">
-        <label>
-          <input type="checkbox" formControlName="sonidoNotificacion" />
-          Habilitar sonido de notificación para nuevos mensajes
-        </label>
-      </div>
-      <div class="form-group">
-        <label>Tamaño del widget del chatbot:</label>
-        <select formControlName="tamanoWidget" class="form-control">
-          <option value="pequeño">Pequeño</option>
-          <option value="mediano">Mediano</option>
-          <option value="grande">Grande</option>
-        </select>
-      </div>
-
-    </div>
-
-    <!-- STEP 5: Inteligencia / Configuración Smart -->
-    <div *ngIf="currentStep === 6" class="step-content">
-      <h2>Inteligencia / Configuración Smart</h2>
-
-      <div class="form-group">
-        <label>¿Cuál es el objetivo principal de tu chatbot?</label>
-        <select formControlName="objetivoPrincipal" class="form-control">
-          <option value="">Selecciona un objetivo</option>
-          <option *ngFor="let objetivo of objetivos" [value]="objetivo">
-            {{objetivo}}
-          </option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>¿Qué preguntas reciben más frecuentemente tus clientes?</label>
-        <textarea formControlName="preguntasFrecuentes" class="form-control" rows="4"
-          placeholder="Lista las preguntas más comunes separadas por comas"></textarea>
-      </div>
-
-      <div class="form-group">
-        <label>¿Hay temas que NO quieres que el bot responda?</label>
-        <textarea formControlName="temasExcluidos" class="form-control" rows="4"
-          placeholder="Temas sensibles o información confidencial"></textarea>
-      </div>
-
-      <div class="form-group">
-        <label>¿Quieres que el bot capture datos?</label>
-        <div class="checkboxes-group">
-          <div *ngFor="let dato of datosCapturarOptions" class="checkbox-item">
-        <label>
-          <input
-            type="checkbox"
-            [checked]="datosCapturarArray.value.includes(dato)"
-            (change)="onDatoCapturarChange(dato, $event.target.checked)"
-          />
-          {{ dato }}
-        </label>
-      </div>
+  } @else {
+    <!-- ================= Encabezado ================= -->
+    <div class="card custom-card wz-head">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          <span class="wz-head-icon"><i [class]="meta().icon"></i></span>
+          <div class="min-w-0">
+            <span class="badge bg-primary-transparent mb-1">{{ meta().label }}</span>
+            <h4 class="fw-bold mb-0 wz-title">
+              {{ isEdit ? 'Editar ' + (agentName() || 'agente') : 'Configura tu ' + (agentName() || 'agente') }}
+            </h4>
+          </div>
+        </div>
+        <div class="wz-head-progress">
+          <div class="d-flex justify-content-between fs-12 mb-1">
+            <span class="fw-medium">Paso {{ stepIndex() + 1 }} de {{ steps().length }} · {{ step().title }}</span>
+            <span class="text-muted">{{ progress() }}%</span>
+          </div>
+          <div class="progress progress-sm">
+            <div class="progress-bar" [style.width.%]="progress()"></div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- STEP 6: Vista previa del chatbot -->
-    <!-- STEP 7: Vista previa detallada del chatbot -->
-    <div *ngIf="currentStep === 7" class="step-content p-0">
-      <hr>
-      <h2 class="text-center">Vista Previa del Chatbot</h2>
-      <hr>
-      <div class="preview-wrapper p-0">
-        <!-- Preview principal del chatbot -->
-        <div class="chatbot-preview-container p-0">
-
-
-          <div class="website-simulator mt-0">
-
-
-            <!-- Widget del Chatbot -->
-            <div class="chatbot-widget" [style.background]="wizardForm.get('color')?.value || '#2196F3'">
-              <!-- Cabecera del chat -->
-              <div class="chat-header">
-                <div class="chat-avatar">
-                  <div class="avatar-circle" [style.background]="wizardForm.get('color')?.value || '#2196F3'">
-                    <span *ngIf="!wizardForm.get('avatar')?.value">{{wizardForm.get('nombre')?.value?.charAt(0) ||
-                      'B'}}</span>
-                    <img *ngIf="wizardForm.get('avatar')?.value" [src]="avatarCircle" alt="Avatar">
-                  </div>
-                  <div class="chat-info">
-                    <h4>{{wizardForm.get('nombre')?.value || 'Mi Chatbot'}}</h4>
-                    <span class="chat-status">● En línea</span>
-                  </div>
-                </div>
-                <span (click)="closeChat()" class="chat-close">×</span>
-              </div>
-
-              <!-- Cuerpo del chat -->
-              <div class="chat-body">
-                <!-- Mensaje de bienvenida -->
-                <div class="message-bot">
-                  <div class="message-content">
-                    <p>{{wizardForm.get('mensajeBienvenida')?.value || '¡Hola! ¿En qué puedo ayudarte?'}}</p>
-                    <span class="message-time">Ahora</span>
-                  </div>
-                </div>
-
-                <!-- Ejemplo de conversación -->
-                <div class="message-user">
-                  <div class="message-content" [style.background]=" wizardForm.get('color')?.value || '#2196F3'">
-                    <p>¿Cuáles son sus horarios de atención?</p>
-                    <span class="message-time">Hace 1 min</span>
-                  </div>
-                </div>
-
-                <div class="message-bot">
-                  <div class="message-content">
-                    <p>{{wizardForm.get('horarioAtencion')?.value || 'Lunes a Viernes de 9:00 a 18:00'}}</p>
-                    <span class="message-time">Hace 1 min</span>
-                  </div>
-                </div>
-
-                <!-- Respuestas rápidas -->
-                <div class="quick-replies">
-                  <div class="quick-reply"
-                    *ngFor="let respuesta of respuestasRapidas.controls; let i = index; trackBy: trackByIndex">
-                    {{respuesta.value || 'Respuesta rápida ' + (i+1)}}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Input para mensajes -->
-              <div class="chat-input2">
-                <input type="text" placeholder="Escribe tu mensaje aquí..." value="¿Qué productos tienen?">
-                <span class="send-button">➤</span>
-              </div>
-            </div>
-
-            <!-- Posición del widget -->
-            <div class="widget-position-indicator"
-              [class]="'position-' + (wizardForm.get('posicion')?.value || 'bottom-right')">
-              <div class="widget-bubble" [style.background]="wizardForm.get('color')?.value || '#2196F3'" (click)="openChat()">
-                <div class="widget-icon" >
-                  <ng-container>
-                    <img *ngIf="avatarUrl && wizardForm.get('mostrarAvatar')?.value" [src]="avatarCircle" alt="Avatar"
-                      class="avatar-preview" />
-                  </ng-container>
-
-                  <ng-container *ngIf="!avatarUrl && wizardForm.get('mostrarAvatar')?.value">
-                    🤖
-                  </ng-container>
-                  <ng-container *ngIf="!wizardForm.get('mostrarAvatar')?.value">
-                    💬
-                  </ng-container>
-                </div>
-                <span class="widget-notification" *ngIf="wizardForm.get('sonidoNotificacion')?.value">1</span>
-              </div>
-            </div>
+    <div class="row g-4">
+      <!-- ================= Pasos ================= -->
+      <div class="col-xxl-3 d-none d-xxl-block">
+        <nav class="card custom-card wz-nav" aria-label="Pasos">
+          <div class="card-body p-2">
+            @for (s of steps(); track s.id; let i = $index) {
+              <button
+                type="button"
+                class="wz-nav-item"
+                [class.active]="i === stepIndex()"
+                [class.done]="i < stepIndex() || (i <= furthestIndex() && stepValid(s.id) && i !== stepIndex())"
+                [disabled]="!canOpen(i)"
+                (click)="goTo(i)"
+              >
+                <span class="wz-nav-dot">
+                  @if (i !== stepIndex() && i <= furthestIndex() && stepValid(s.id)) {
+                    <i class="ri-check-line"></i>
+                  } @else {
+                    <i [class]="s.icon"></i>
+                  }
+                </span>
+                <span class="text-start min-w-0">
+                  <span class="d-block fw-medium">{{ s.title }}</span>
+                  <span class="d-block fs-11 text-muted text-truncate">{{ s.subtitle }}</span>
+                </span>
+              </button>
+            }
           </div>
-        </div>
+        </nav>
+      </div>
 
-        <!-- Panel de configuración -->
-        <div class="configuration-panel">
-          <h3>Configuración Aplicada</h3>
-
-          <div class="config-sections">
-            <!-- Identidad -->
-            <div class="config-section">
-              <h4>Identidad</h4>
-              <div class="config-item">
-                <strong>Nombre del chatbot:</strong>
-                <span>{{wizardForm.get('nombre')?.value || 'No definido'}}</span>
-              </div>
-              <div class="config-item">
-                <strong>Empresa:</strong>
-                <span>{{wizardForm.get('nombreEmpresa')?.value || 'No definido'}}</span>
-              </div>
-              <div class="config-item">
-                <strong>Idioma:</strong>
-                <span>{{getIdiomaNombre(wizardForm.get('idioma')?.value)}}</span>
-              </div>
-            </div>
-
-            <!-- Apariencia -->
-            <div class="config-section">
-              <h4>Apariencia</h4>
-              <div class="config-item">
-                <strong>Color principal:</strong>
-                <span class="color-preview" [style.background]="wizardForm.get('color')?.value || '#2196F3'"></span>
-                <span>{{getColorNombre(wizardForm.get('color')?.value)}}</span>
-              </div>
-              <div class="config-item">
-                <strong>Posición:</strong>
-                <span>{{getPosicionNombre(wizardForm.get('posicion')?.value)}}</span>
-              </div>
-              <div class="config-item">
-                <strong>Avatar visible:</strong>
-                <span>{{wizardForm.get('mostrarAvatar')?.value ? 'Sí' : 'No'}}</span>
-              </div>
-              <div class="config-item">
-                <strong>Sonido de notificación:</strong>
-                <span>{{wizardForm.get('sonidoNotificacion')?.value ? 'Activado' :
-                  'Desactivado'}}</span>
-              </div>
-            </div>
-
-            <!-- Comportamiento -->
-            <div class="config-section">
-              <h4>Comportamiento</h4>
-              <div class="config-item">
-                <strong>Estilo de comunicación:</strong>
-                <span>{{wizardForm.get('estilo')?.value || 'No definido'}}</span>
-              </div>
-              <div class="config-item">
-                <strong>Nivel técnico:</strong>
-                <div class="tech-level">
-                  <div class="tech-bar" [style.width]="wizardForm.get('nivelTecnico')?.value + '%'"></div>
-                </div>
-                <span>{{wizardForm.get('nivelTecnico')?.value || 50}}%</span>
-              </div>
-              <div class="config-item">
-                <strong>Uso de emojis:</strong>
-                <span>{{wizardForm.get('usoEmojis')?.value || 'No definido'}}</span>
-              </div>
-            </div>
-
-            <!-- Mensajes -->
-            <div class="config-section">
-              <h4>Mensajes</h4>
-              <div class="message-preview">
-                <p><strong>Bienvenida:</strong> "{{wizardForm.get('mensajeBienvenida')?.value || 'No definido'}}"</p>
-                <p><strong>No disponible:</strong> "{{wizardForm.get('mensajeNoDisponible')?.value || 'No definido'}}"
-                </p>
-                <p><strong>Ausencia:</strong> "{{wizardForm.get('mensajeAusencia')?.value || 'No definido'}}"</p>
-              </div>
+      <!-- ================= Paso actual ================= -->
+      <div class="col-xxl-5 col-xl-7 wz-main">
+        <div class="card custom-card wz-card">
+          <div class="card-header wz-card-header">
+            <span class="wz-card-icon"><i [class]="step().icon"></i></span>
+            <div>
+              <div class="card-title">{{ step().title }}</div>
+              <p class="wz-sub">{{ step().subtitle }}</p>
             </div>
           </div>
 
-          <!-- Acciones -->
-          <div class="preview-actions">
-            <button type="button" (click)="goToStep(1)" class="btn-edit">
-              Editar Configuración
+          <div class="card-body wz-body">
+            @switch (step().id) {
+              <!-- ---------- Identidad ---------- -->
+              @case ('identidad') {
+                <div class="wz-field">
+                  <label class="form-label" for="wz-nombre">¿Cómo se llamará tu agente? <span class="text-danger">*</span></label>
+                  <input id="wz-nombre" class="form-control form-control-lg" formControlName="nombre"
+                    placeholder="Ej: Sofía, Asistente de ACME" maxlength="100" [class.is-invalid]="err(form.controls.nombre)" />
+                  <div class="invalid-feedback">Ponle un nombre a tu agente.</div>
+                  <div class="wz-hint">Es el nombre con el que se presentará a tus clientes.</div>
+                </div>
+
+                <div class="wz-field">
+                  <label class="form-label">¿En qué categoría encaja tu negocio? <span class="text-danger">*</span></label>
+                  <div class="wz-tiles wz-tiles-3" [class.wz-invalid]="err(form.controls.categoria)">
+                    @for (o of categorias; track o.value) {
+                      <label class="wz-tile" [class.active]="v().categoria === o.value">
+                        <input type="radio" formControlName="categoria" [value]="o.value" class="visually-hidden" />
+                        <i [class]="o.icon"></i>
+                        <span>{{ o.label }}</span>
+                      </label>
+                    }
+                  </div>
+                  @if (err(form.controls.categoria)) { <div class="wz-error">Elige una categoría.</div> }
+                </div>
+
+                <div class="row g-3">
+                  <div class="col-sm-6 wz-field mb-0">
+                    <label class="form-label" for="wz-idioma">Idioma de las respuestas</label>
+                    <select id="wz-idioma" class="form-select" formControlName="idioma">
+                      @for (o of idiomas; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                    </select>
+                  </div>
+                  <div class="col-sm-6 wz-field mb-0">
+                    <label class="form-label">Avatar <span class="text-muted fw-normal">(opcional)</span></label>
+                    <div class="wz-avatar">
+                      <span class="wz-avatar-img" [style.background]="v().color">
+                        @if (avatarSrc(); as src) { <img [src]="src" alt="" /> } @else { {{ initial() }} }
+                      </span>
+                      <div class="d-flex flex-column gap-1">
+                        <label class="btn btn-sm btn-primary-light mb-0">
+                          <input type="file" accept="image/png,image/jpeg,image/gif" hidden (change)="onAvatarInput($event)" />
+                          <i class="ri-upload-2-line me-1"></i>{{ avatarSrc() ? 'Cambiar' : 'Subir imagen' }}
+                        </label>
+                        @if (avatarFile()) {
+                          <button type="button" class="btn btn-sm btn-link text-danger p-0" (click)="removeAvatar()">Quitar</button>
+                        }
+                      </div>
+                    </div>
+                    @if (avatarError()) { <div class="wz-error">{{ avatarError() }}</div> }
+                    <div class="wz-hint">Mejor una ilustración o foto, no tu logo.</div>
+                  </div>
+                </div>
+              }
+
+              <!-- ---------- Negocio ---------- -->
+              @case ('negocio') {
+                <div class="row g-3">
+                  <div class="col-sm-6 wz-field mb-0">
+                    <label class="form-label" for="wz-empresa">Nombre del negocio <span class="text-danger">*</span></label>
+                    <input id="wz-empresa" class="form-control" formControlName="nombreEmpresa" placeholder="Ej: ACME Store"
+                      [class.is-invalid]="err(form.controls.nombreEmpresa)" />
+                    <div class="invalid-feedback">Escribe el nombre de tu negocio.</div>
+                  </div>
+                  <div class="col-sm-6 wz-field mb-0">
+                    <label class="form-label" for="wz-web">Sitio web <span class="text-muted fw-normal">(opcional)</span></label>
+                    <input id="wz-web" class="form-control" formControlName="sitioWeb" placeholder="www.tunegocio.com"
+                      [class.is-invalid]="err(form.controls.sitioWeb)" />
+                    <div class="invalid-feedback">Escribe una dirección válida, por ejemplo www.tunegocio.com</div>
+                  </div>
+                </div>
+
+                <div class="wz-field mt-3">
+                  <div class="d-flex justify-content-between align-items-end">
+                    <label class="form-label" for="wz-desc">¿Qué hace tu negocio? <span class="text-danger">*</span></label>
+                    <span class="wz-counter">{{ (v().descripcionEmpresa || '').length }}/1000</span>
+                  </div>
+                  <textarea id="wz-desc" class="form-control" rows="4" formControlName="descripcionEmpresa" maxlength="1000"
+                    placeholder="Qué vendes u ofreces, a quién y qué te diferencia. Mientras más claro, mejor responderá."
+                    [class.is-invalid]="err(form.controls.descripcionEmpresa)"></textarea>
+                  <div class="invalid-feedback">Cuéntale al agente qué hace tu negocio.</div>
+                </div>
+
+                <div class="wz-field">
+                  <label class="form-label" for="wz-horario">Horario de atención</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="ri-time-line"></i></span>
+                    <input id="wz-horario" class="form-control" formControlName="horarioAtencion" placeholder="Lun a Vie de 9:00 a 18:00" maxlength="200" />
+                  </div>
+                </div>
+
+                <div class="wz-field mb-0">
+                  <label class="form-label" for="wz-info">Algo más que deba saber</label>
+                  <textarea id="wz-info" class="form-control" rows="3" formControlName="informacionAdicional" maxlength="500"
+                    placeholder="Políticas de envío, medios de pago, promociones vigentes..."></textarea>
+                </div>
+              }
+
+              <!-- ---------- Personalidad ---------- -->
+              @case ('personalidad') {
+                <div class="wz-field">
+                  <label class="form-label">¿Cómo debe hablar? <span class="text-danger">*</span></label>
+                  <div class="wz-tiles wz-tiles-2" [class.wz-invalid]="err(form.controls.estilo)">
+                    @for (o of estilos; track o.value) {
+                      <label class="wz-tile wz-tile-row" [class.active]="v().estilo === o.value">
+                        <input type="radio" formControlName="estilo" [value]="o.value" class="visually-hidden" />
+                        <span class="fw-semibold">{{ o.label }}</span>
+                        <span class="fs-12 text-muted">{{ o.hint }}</span>
+                      </label>
+                    }
+                  </div>
+                  @if (err(form.controls.estilo)) { <div class="wz-error">Elige un estilo.</div> }
+                </div>
+
+                <div class="wz-field">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <label class="form-label mb-0" for="wz-tec">Nivel técnico</label>
+                    <span class="badge bg-primary-transparent">{{ v().nivelTecnico }}%</span>
+                  </div>
+                  <input id="wz-tec" type="range" class="form-range" formControlName="nivelTecnico" min="0" max="100" step="5" />
+                  <div class="d-flex justify-content-between fs-11 text-muted">
+                    <span>Sin tecnicismos</span><span>Muy técnico</span>
+                  </div>
+                </div>
+
+                @if (channel() !== 'voice') {
+                  <div class="wz-field mb-0">
+                    <label class="form-label">¿Usa emojis?</label>
+                    <div class="wz-segmented">
+                      @for (o of usoEmojisOptions; track o.value) {
+                        <label [class.active]="v().usoEmojis === o.value">
+                          <input type="radio" formControlName="usoEmojis" [value]="o.value" class="visually-hidden" />
+                          {{ o.label }}
+                        </label>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+
+              <!-- ---------- Objetivo ---------- -->
+              @case ('conocimiento') {
+                <div class="wz-field">
+                  <label class="form-label">¿Cuál es su objetivo principal? <span class="text-danger">*</span></label>
+                  <div class="wz-tiles wz-tiles-3" [class.wz-invalid]="err(form.controls.objetivoPrincipal)">
+                    @for (o of objetivos; track o.value) {
+                      <label class="wz-tile" [class.active]="v().objetivoPrincipal === o.value">
+                        <input type="radio" formControlName="objetivoPrincipal" [value]="o.value" class="visually-hidden" />
+                        <i [class]="o.icon"></i>
+                        <span>{{ o.label }}</span>
+                      </label>
+                    }
+                  </div>
+                  @if (err(form.controls.objetivoPrincipal)) { <div class="wz-error">Elige un objetivo.</div> }
+                </div>
+
+                <div class="wz-field">
+                  <label class="form-label" for="wz-faq">Preguntas que más te hacen tus clientes</label>
+                  <textarea id="wz-faq" class="form-control" rows="3" formControlName="preguntasFrecuentes" maxlength="1000"
+                    placeholder="¿Hacen envíos? ¿Cuánto cuesta? ¿Tienen garantía?..."></textarea>
+                </div>
+
+                <div class="wz-field">
+                  <label class="form-label" for="wz-excl">Temas que NO debe responder</label>
+                  <textarea id="wz-excl" class="form-control" rows="2" formControlName="temasExcluidos" maxlength="500"
+                    placeholder="Precios especiales, información interna, temas legales..."></textarea>
+                </div>
+
+                <div class="wz-field mb-0">
+                  <label class="form-label">¿Qué datos debe pedirle al cliente?</label>
+                  <div class="wz-chips">
+                    @for (o of datosOptions; track o.value) {
+                      <button type="button" class="wz-chip" [class.active]="v().datosCapturar?.includes(o.value)" (click)="toggleDato(o.value)">
+                        <i [class]="v().datosCapturar?.includes(o.value) ? 'ri-check-line' : o.icon"></i> {{ o.label }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- ---------- Mensajes ---------- -->
+              @case ('mensajes') {
+                <div class="wz-generate">
+                  <i class="ri-sparkling-2-line"></i>
+                  <span class="flex-fill">¿Sin ideas? Creamos unos mensajes de ejemplo con el nombre de tu agente.</span>
+                  <button type="button" class="btn btn-sm btn-primary-light" (click)="generateMessages()">Generar ejemplos</button>
+                </div>
+
+                <div class="wz-field">
+                  <div class="d-flex justify-content-between align-items-end">
+                    <label class="form-label" for="wz-bienv">
+                      {{ channel() === 'voice' ? 'Saludo al contestar la llamada' : 'Mensaje de bienvenida' }} <span class="text-danger">*</span>
+                    </label>
+                    <span class="wz-counter">{{ (v().mensajeBienvenida || '').length }}/250</span>
+                  </div>
+                  <textarea id="wz-bienv" class="form-control" rows="2" formControlName="mensajeBienvenida" maxlength="250"
+                    [placeholder]="channel() === 'voice' ? 'Hola, gracias por llamar a ACME, ¿en qué te ayudo?' : '¡Hola! ¿En qué puedo ayudarte hoy?'"
+                    [class.is-invalid]="err(form.controls.mensajeBienvenida)"></textarea>
+                  <div class="invalid-feedback">Escribe cómo saluda tu agente.</div>
+                </div>
+
+                <div class="wz-field">
+                  <div class="d-flex justify-content-between align-items-end">
+                    <label class="form-label" for="wz-nodisp">Fuera de horario <span class="text-danger">*</span></label>
+                    <span class="wz-counter">{{ (v().mensajeNoDisponible || '').length }}/200</span>
+                  </div>
+                  <textarea id="wz-nodisp" class="form-control" rows="2" formControlName="mensajeNoDisponible" maxlength="200"
+                    placeholder="Lo que dice cuando alguien escribe fuera del horario de atención."
+                    [class.is-invalid]="err(form.controls.mensajeNoDisponible)"></textarea>
+                  <div class="invalid-feedback">Escribe el mensaje para fuera de horario.</div>
+                </div>
+
+                <div class="wz-field">
+                  <div class="d-flex justify-content-between align-items-end">
+                    <label class="form-label" for="wz-aus">
+                      {{ channel() === 'voice' ? 'Si la persona deja de hablar' : 'Si el cliente deja de responder' }} <span class="text-danger">*</span>
+                    </label>
+                    <span class="wz-counter">{{ (v().mensajeAusencia || '').length }}/200</span>
+                  </div>
+                  <textarea id="wz-aus" class="form-control" rows="2" formControlName="mensajeAusencia" maxlength="200"
+                    placeholder="¿Sigues ahí? Si necesitas algo más, aquí estoy."
+                    [class.is-invalid]="err(form.controls.mensajeAusencia)"></textarea>
+                  <div class="invalid-feedback">Escribe este mensaje.</div>
+                </div>
+
+                @if (channel() !== 'voice') {
+                  <div class="wz-field mb-0">
+                    <label class="form-label">
+                      {{ channel() === 'whatsapp' ? 'Botones de respuesta rápida' : 'Respuestas rápidas' }}
+                      <span class="text-muted fw-normal">(opcional, máx. {{ maxQuickReplies() }})</span>
+                    </label>
+                    @if (quickReplies.length) {
+                      <div class="wz-chips mb-2">
+                        @for (r of quickReplies.controls; track r; let i = $index) {
+                          <span class="wz-chip active">
+                            {{ r.value }}
+                            <button type="button" class="wz-chip-x" (click)="removeQuickReply(i)" [attr.aria-label]="'Quitar ' + r.value">
+                              <i class="ri-close-line"></i>
+                            </button>
+                          </span>
+                        }
+                      </div>
+                    }
+                    @if (quickReplies.length < maxQuickReplies()) {
+                      <div class="input-group">
+                        <input class="form-control" [formControl]="newQuickReply" placeholder="Ej: Ver horarios" maxlength="40"
+                          (keydown.enter)="addQuickReply($event)" />
+                        <button type="button" class="btn btn-primary-light" (click)="addQuickReply()" [disabled]="!newQuickReply.value.trim()">
+                          Agregar
+                        </button>
+                      </div>
+                    }
+                    <div class="wz-hint">Opciones que el cliente puede tocar en lugar de escribir.</div>
+                  </div>
+                }
+              }
+
+              <!-- ---------- Widget (web) ---------- -->
+              @case ('widget') {
+                <div class="wz-field">
+                  <label class="form-label">Color principal</label>
+                  <div class="wz-swatches">
+                    @for (c of colores; track c) {
+                      <button type="button" class="wz-swatch" [style.background]="c" [class.active]="v().color?.toLowerCase() === c.toLowerCase()"
+                        (click)="form.controls.color.setValue(c)" [attr.aria-label]="'Color ' + c">
+                        <i class="ri-check-line"></i>
+                      </button>
+                    }
+                    <label class="wz-swatch wz-swatch-custom" title="Otro color">
+                      <input type="color" formControlName="color" />
+                      <i class="ri-palette-line"></i>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="wz-field">
+                  <label class="form-label">Posición en la pantalla</label>
+                  <div class="wz-tiles wz-tiles-2">
+                    @for (p of [{ v: 'bottom-left', l: 'Abajo a la izquierda' }, { v: 'bottom-right', l: 'Abajo a la derecha' }]; track p.v) {
+                      <label class="wz-tile wz-pos" [class.active]="v().posicion === p.v">
+                        <input type="radio" formControlName="posicion" [value]="p.v" class="visually-hidden" />
+                        <span class="wz-pos-screen"><span class="wz-pos-dot" [class.left]="p.v === 'bottom-left'" [style.background]="v().color"></span></span>
+                        <span>{{ p.l }}</span>
+                      </label>
+                    }
+                  </div>
+                </div>
+
+                <div class="wz-field">
+                  <label class="form-label">Tamaño</label>
+                  <div class="wz-segmented">
+                    @for (t of [{ v: 'pequeño', l: 'Pequeño' }, { v: 'mediano', l: 'Mediano' }, { v: 'grande', l: 'Grande' }]; track t.v) {
+                      <label [class.active]="v().tamanoWidget === t.v">
+                        <input type="radio" formControlName="tamanoWidget" [value]="t.v" class="visually-hidden" /> {{ t.l }}
+                      </label>
+                    }
+                  </div>
+                </div>
+
+                <div class="wz-switch">
+                  <div><span class="fw-medium d-block">Mostrar avatar</span><span class="fs-12 text-muted">En el botón flotante y en el chat.</span></div>
+                  <input class="form-check-input" type="checkbox" role="switch" formControlName="mostrarAvatar" />
+                </div>
+                <div class="wz-switch">
+                  <div><span class="fw-medium d-block">Sonido de notificación</span><span class="fs-12 text-muted">Avisa al visitante cuando llega un mensaje.</span></div>
+                  <input class="form-check-input" type="checkbox" role="switch" formControlName="sonidoNotificacion" />
+                </div>
+              }
+
+              <!-- ---------- WhatsApp ---------- -->
+              @case ('whatsapp') {
+                <div formGroupName="wa">
+                  <div class="row g-3">
+                    <div class="col-sm-6 wz-field mb-0">
+                      <label class="form-label" for="wz-tel">Número de WhatsApp <span class="text-danger">*</span></label>
+                      <div class="input-group has-validation">
+                        <span class="input-group-text text-success"><i class="ri-whatsapp-line"></i></span>
+                        <input id="wz-tel" class="form-control" formControlName="telefono" placeholder="+57 300 123 4567" inputmode="tel"
+                          [class.is-invalid]="err(form.controls.wa.controls.telefono)" />
+                        <div class="invalid-feedback">Escribe el número con el indicativo del país, solo números.</div>
+                      </div>
+                    </div>
+                    <div class="col-sm-6 wz-field mb-0">
+                      <label class="form-label" for="wz-wname">Nombre visible</label>
+                      <input id="wz-wname" class="form-control" formControlName="nombreVisible" maxlength="60"
+                        [placeholder]="v().nombreEmpresa || 'Nombre de tu negocio'" />
+                    </div>
+                  </div>
+                  <div class="wz-hint mb-3">El número debe ser de WhatsApp Business y no estar en uso en otro agente.</div>
+
+                  <div class="wz-switch">
+                    <div><span class="fw-medium d-block">Responder fuera de horario</span><span class="fs-12 text-muted">Si está apagado, solo envía el mensaje de fuera de horario.</span></div>
+                    <input class="form-check-input" type="checkbox" role="switch" formControlName="respuestaFueraHorario" />
+                  </div>
+                  <div class="wz-switch">
+                    <div><span class="fw-medium d-block">Pasar la conversación a una persona</span><span class="fs-12 text-muted">Cuando el cliente lo pida o el agente no sepa responder.</span></div>
+                    <input class="form-check-input" type="checkbox" role="switch" formControlName="derivarHumano" />
+                  </div>
+                  @if (v().wa?.derivarHumano) {
+                    <div class="wz-field wz-nested">
+                      <label class="form-label" for="wz-deriv">Número al que se deriva</label>
+                      <input id="wz-deriv" class="form-control" formControlName="telefonoDerivacion" placeholder="+57 300 765 4321" inputmode="tel"
+                        [class.is-invalid]="err(form.controls.wa.controls.telefonoDerivacion)" />
+                      <div class="invalid-feedback">El número no es válido.</div>
+                    </div>
+                  }
+                </div>
+                <div class="wz-note"><i class="ri-information-line"></i> La conexión del número con WhatsApp se completa después de crear el agente.</div>
+              }
+
+              <!-- ---------- Voz ---------- -->
+              @case ('voz') {
+                <div formGroupName="voice">
+                  <div class="wz-field">
+                    <label class="form-label">Tipo de voz</label>
+                    <div class="wz-tiles wz-tiles-2">
+                      @for (o of [{ v: 'femenina', l: 'Femenina', i: 'ri-women-line' }, { v: 'masculina', l: 'Masculina', i: 'ri-men-line' }]; track o.v) {
+                        <label class="wz-tile" [class.active]="v().voice?.voz === o.v">
+                          <input type="radio" formControlName="voz" [value]="o.v" class="visually-hidden" />
+                          <i [class]="o.i"></i><span>{{ o.l }}</span>
+                        </label>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="wz-field">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <label class="form-label mb-0" for="wz-vel">Velocidad al hablar</label>
+                      <span class="badge bg-primary-transparent">{{ (v().voice?.velocidad ?? 1).toFixed(2) }}x</span>
+                    </div>
+                    <input id="wz-vel" type="range" class="form-range" formControlName="velocidad" min="0.75" max="1.25" step="0.05" />
+                    <div class="d-flex justify-content-between fs-11 text-muted"><span>Más pausada</span><span>Normal</span><span>Más rápida</span></div>
+                  </div>
+
+                  <div class="wz-field">
+                    <label class="form-label" for="wz-transf">Transferir a una persona <span class="text-muted fw-normal">(opcional)</span></label>
+                    <div class="input-group has-validation">
+                      <span class="input-group-text"><i class="ri-phone-line"></i></span>
+                      <input id="wz-transf" class="form-control" formControlName="transferirA" placeholder="+57 300 765 4321" inputmode="tel"
+                        [class.is-invalid]="err(form.controls.voice.controls.transferirA)" />
+                      <div class="invalid-feedback">El número no es válido.</div>
+                    </div>
+                    <div class="wz-hint">Si el cliente pide hablar con alguien, la llamada se pasa a este número.</div>
+                  </div>
+
+                  <div class="wz-switch">
+                    <div><span class="fw-medium d-block">Grabar llamadas</span><span class="fs-12 text-muted">Para revisar conversaciones. Avisa al cliente al iniciar.</span></div>
+                    <input class="form-check-input" type="checkbox" role="switch" formControlName="grabarLlamadas" />
+                  </div>
+                </div>
+                <div class="wz-note"><i class="ri-information-line"></i> El número telefónico del agente se asigna después de crearlo.</div>
+              }
+
+              <!-- ---------- Revisión ---------- -->
+              @case ('revision') {
+                <div class="wz-review">
+                  <div class="wz-review-block">
+                    <div class="wz-review-head"><span>Identidad</span><button type="button" (click)="goToStep('identidad')">Editar</button></div>
+                    <dl>
+                      <dt>Nombre</dt><dd>{{ v().nombre || '—' }}</dd>
+                      <dt>Categoría</dt><dd>{{ v().categoria || '—' }}</dd>
+                      <dt>Idioma</dt><dd>{{ label(idiomas, v().idioma) }}</dd>
+                    </dl>
+                  </div>
+                  <div class="wz-review-block">
+                    <div class="wz-review-head"><span>Negocio</span><button type="button" (click)="goToStep('negocio')">Editar</button></div>
+                    <dl>
+                      <dt>Nombre</dt><dd>{{ v().nombreEmpresa || '—' }}</dd>
+                      <dt>Sitio web</dt><dd>{{ v().sitioWeb || '—' }}</dd>
+                      <dt>Horario</dt><dd>{{ v().horarioAtencion || '—' }}</dd>
+                    </dl>
+                  </div>
+                  <div class="wz-review-block">
+                    <div class="wz-review-head"><span>Personalidad y objetivo</span><button type="button" (click)="goToStep('personalidad')">Editar</button></div>
+                    <dl>
+                      <dt>Estilo</dt><dd>{{ v().estilo || '—' }}</dd>
+                      <dt>Nivel técnico</dt><dd>{{ v().nivelTecnico }}%</dd>
+                      <dt>Objetivo</dt><dd>{{ label(objetivos, v().objetivoPrincipal) }}</dd>
+                    </dl>
+                  </div>
+                  <div class="wz-review-block">
+                    <div class="wz-review-head"><span>{{ steps()[5].title }}</span><button type="button" (click)="goTo(5)">Editar</button></div>
+                    <dl>
+                      @switch (channel()) {
+                        @case ('whatsapp') {
+                          <dt>Número</dt><dd>{{ v().wa?.telefono || '—' }}</dd>
+                          <dt>Nombre visible</dt><dd>{{ v().wa?.nombreVisible || v().nombreEmpresa || '—' }}</dd>
+                          <dt>Derivar a persona</dt><dd>{{ v().wa?.derivarHumano ? 'Sí' + (v().wa?.telefonoDerivacion ? ', al ' + v().wa?.telefonoDerivacion : '') : 'No' }}</dd>
+                        }
+                        @case ('voice') {
+                          <dt>Voz</dt><dd class="text-capitalize">{{ v().voice?.voz }}, {{ (v().voice?.velocidad ?? 1).toFixed(2) }}x</dd>
+                          <dt>Transferir a</dt><dd>{{ v().voice?.transferirA || 'No' }}</dd>
+                          <dt>Grabar llamadas</dt><dd>{{ v().voice?.grabarLlamadas ? 'Sí' : 'No' }}</dd>
+                        }
+                        @default {
+                          <dt>Color</dt><dd><span class="wz-color-dot" [style.background]="v().color"></span>{{ v().color }}</dd>
+                          <dt>Posición</dt><dd>{{ v().posicion === 'bottom-left' ? 'Abajo a la izquierda' : 'Abajo a la derecha' }}</dd>
+                          <dt>Tamaño</dt><dd class="text-capitalize">{{ v().tamanoWidget }}</dd>
+                        }
+                      }
+                    </dl>
+                  </div>
+                </div>
+
+                <label class="form-label mt-4">¿Qué hacemos al guardar?</label>
+                <div class="wz-tiles wz-tiles-3">
+                  @for (o of estados; track o.value) {
+                    <label class="wz-tile wz-tile-row" [class.active]="v().estadoActivacion === o.value">
+                      <input type="radio" formControlName="estadoActivacion" [value]="o.value" class="visually-hidden" />
+                      <span class="fw-semibold"><i [class]="o.icon" class="me-1"></i>{{ o.label }}</span>
+                      <span class="fs-12 text-muted">{{ o.hint }}</span>
+                    </label>
+                  }
+                </div>
+
+                @if (submitError(); as e) {
+                  <div class="alert alert-danger-transparent mt-3 mb-0"><i class="ri-error-warning-line me-1"></i>{{ e }}</div>
+                }
+              }
+            }
+          </div>
+
+          <div class="card-footer wz-footer">
+            <button type="button" class="btn btn-light" (click)="prev()" [disabled]="stepIndex() === 0 || saving()">
+              <i class="ri-arrow-left-line me-1"></i> Anterior
             </button>
-            <button type="button" (click)="descargarConfiguracion()" class="btn-download">
-              Descargar Configuración
-            </button>
-          </div>
-
-          <!-- Nota final -->
-          <div class="preview-note">
-            <p>✅ Tu chatbot está listo para implementar. Revisa que todo esté correcto antes de continuar.</p>
+            @if (isLast()) {
+              <button type="button" class="btn btn-primary btn-wave" (click)="submit()" [disabled]="saving()">
+                @if (saving()) {
+                  <span class="spinner-border spinner-border-sm me-1"></span> Guardando...
+                } @else {
+                  <i class="ri-rocket-2-line me-1"></i> {{ isEdit ? 'Guardar cambios' : 'Crear agente' }}
+                }
+              </button>
+            } @else {
+              <button type="button" class="btn btn-primary btn-wave" (click)="next()">
+                Siguiente <i class="ri-arrow-right-line ms-1"></i>
+              </button>
+            }
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- STEP 7: Confirmación y Activación -->
-    <div *ngIf="currentStep === 8" class="step-content">
-      <h2>Confirmación y Activación</h2>
+      <!-- ================= Vista previa ================= -->
+      <div class="col-xxl-4 col-xl-5">
+        <div class="wz-preview-wrap">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="fw-semibold"><i class="ri-eye-line me-1 text-primary"></i>Vista previa</span>
+            <span class="fs-11 text-muted">Se actualiza mientras escribes</span>
+          </div>
 
-      <div class="form-group">
-        <label>¿Deseas guardar y activar tu chatbot ahora?</label>
-        <select formControlName="estadoActivacion" class="form-control">
-          <option value="">Selecciona una opción</option>
-          <option *ngFor="let estado of estadosActivacion" [value]="estado">
-            {{estado}}
-          </option>
-        </select>
+          @switch (channel()) {
+            <!-- ---- WhatsApp ---- -->
+            @case ('whatsapp') {
+              <div class="pv-phone">
+                <div class="pv-wa-head">
+                  <i class="ri-arrow-left-line"></i>
+                  <span class="pv-wa-avatar">
+                    @if (avatarSrc(); as src) { <img [src]="src" alt="" /> } @else { {{ initial() }} }
+                  </span>
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-truncate">{{ v().wa?.nombreVisible || v().nombreEmpresa || v().nombre || 'Tu negocio' }}</div>
+                    <div class="fs-11 opacity-75">en línea</div>
+                  </div>
+                  <i class="ri-phone-line ms-auto"></i>
+                </div>
+                <div class="pv-wa-body">
+                  <div class="pv-wa-day">HOY</div>
+                  <div class="pv-wa-msg out">Hola, quiero más información<span class="pv-wa-time">10:21 <i class="ri-check-double-line"></i></span></div>
+                  <div class="pv-wa-msg in">
+                    {{ v().mensajeBienvenida || '¡Hola! ¿En qué puedo ayudarte?' }}
+                    <span class="pv-wa-time">10:21</span>
+                  </div>
+                  @for (r of v().respuestasRapidas; track $index) {
+                    <div class="pv-wa-btn"><i class="ri-reply-line"></i> {{ r }}</div>
+                  }
+                </div>
+                <div class="pv-wa-input"><span>Mensaje</span><i class="ri-mic-fill"></i></div>
+              </div>
+            }
+
+            <!-- ---- Voz ---- -->
+            @case ('voice') {
+              <div class="pv-call">
+                <div class="pv-call-top">
+                  <span class="fs-12 opacity-75">Llamada en curso</span>
+                  <span class="fs-12 opacity-75">00:12</span>
+                </div>
+                <div class="pv-call-avatar">
+                  <span class="ring"></span><span class="ring r2"></span>
+                  <span class="pv-call-img">
+                    @if (avatarSrc(); as src) { <img [src]="src" alt="" /> } @else { <i class="ri-mic-2-line"></i> }
+                  </span>
+                </div>
+                <div class="text-center mb-3">
+                  <div class="fw-semibold fs-16">{{ v().nombre || 'Tu agente' }}</div>
+                  <div class="fs-12 opacity-75">{{ v().nombreEmpresa || 'Tu negocio' }}</div>
+                  <span class="pv-call-chip"><i class="ri-voiceprint-line"></i> Voz {{ v().voice?.voz }} · {{ (v().voice?.velocidad ?? 1).toFixed(2) }}x</span>
+                </div>
+                <div class="pv-call-transcript">
+                  <div><span class="who">Agente</span>{{ v().mensajeBienvenida || 'Hola, gracias por llamar. ¿En qué puedo ayudarte?' }}</div>
+                  <div class="me"><span class="who">Cliente</span>Hola, quisiera saber el horario.</div>
+                  <div><span class="who">Agente</span>{{ v().horarioAtencion ? 'Atendemos ' + v().horarioAtencion + '.' : 'Atendemos de lunes a viernes.' }}</div>
+                </div>
+                <div class="pv-call-actions">
+                  <span><i class="ri-mic-off-line"></i></span>
+                  <span class="hang"><i class="ri-phone-fill"></i></span>
+                  <span><i class="ri-volume-up-line"></i></span>
+                </div>
+              </div>
+            }
+
+            <!-- ---- Web ---- -->
+            @default {
+              <div class="pv-browser">
+                <div class="pv-browser-bar">
+                  <span class="dots"><i></i><i></i><i></i></span>
+                  <span class="pv-url"><i class="ri-lock-line"></i> {{ (v().sitioWeb || 'tunegocio.com').replace('https://', '').replace('http://', '') }}</span>
+                </div>
+                <div class="pv-site">
+                  <span class="sk w60"></span><span class="sk w90"></span><span class="sk w75"></span>
+                  <div class="pv-chat" [class.left]="v().posicion === 'bottom-left'" [attr.data-size]="v().tamanoWidget">
+                    <div class="pv-chat-head" [style.background]="v().color">
+                      <span class="pv-chat-avatar">
+                        @if (v().mostrarAvatar && avatarSrc(); as src) { <img [src]="src" alt="" /> } @else { {{ initial() }} }
+                      </span>
+                      <div class="min-w-0">
+                        <div class="fw-semibold text-truncate">{{ v().nombre || 'Tu agente' }}</div>
+                        <div class="fs-10 opacity-75">● En línea</div>
+                      </div>
+                      <i class="ri-close-line ms-auto"></i>
+                    </div>
+                    <div class="pv-chat-body">
+                      <div class="pv-msg bot">{{ v().mensajeBienvenida || '¡Hola! ¿En qué puedo ayudarte?' }}</div>
+                      <div class="pv-msg user" [style.background]="v().color">¿Cuál es su horario?</div>
+                      <div class="pv-msg bot">{{ v().horarioAtencion ? 'Atendemos ' + v().horarioAtencion + '.' : 'Atendemos de lunes a viernes de 9:00 a 18:00.' }}</div>
+                      @if (v().respuestasRapidas?.length) {
+                        <div class="pv-replies">
+                          @for (r of v().respuestasRapidas; track $index) {
+                            <span [style.color]="v().color" [style.border-color]="v().color">{{ r }}</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                    <div class="pv-chat-input"><span>Escribe tu mensaje...</span><i class="ri-send-plane-2-fill" [style.color]="v().color"></i></div>
+                  </div>
+                  <span class="pv-launcher" [class.left]="v().posicion === 'bottom-left'" [style.background]="v().color">
+                    @if (v().mostrarAvatar && avatarSrc(); as src) { <img [src]="src" alt="" /> } @else { <i class="ri-chat-3-fill"></i> }
+                    @if (v().sonidoNotificacion) { <span class="pv-badge">1</span> }
+                  </span>
+                </div>
+              </div>
+            }
+          }
+        </div>
       </div>
-
-      <div class="action-buttons">
-        <button type="submit" class="btn-submit" [disabled]="!wizardForm.valid">
-          Finalizar Configuración
-        </button>
-      </div>
-
     </div>
-
-    <!-- Navigation Buttons -->
-    <div class="navigation-buttons">
-      <button type="button" (click)="prevStep()" [disabled]="currentStep === 1" class="btn-prev">
-        Anterior
-      </button>
-
-      <button *ngIf="currentStep < totalSteps" type="button" (click)="nextStep()" [disabled]="!isStepValid(currentStep)"
-        class="btn-next">
-        Siguiente
-      </button>
-    </div>
-  </form>
+  }
 </div>

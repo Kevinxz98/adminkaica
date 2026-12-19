@@ -1,119 +1,199 @@
-@if (!loading) {
-<div class="agent-detail-container">
-  <div class="agent-card">
-    <i class="ri-arrow-left-line" (click)="back()"></i>
+<div class="agent-page">
+  <a routerLink="/agents/view-agents" class="agent-back">
+    <i class="ri-arrow-left-line"></i> Agentes disponibles
+  </a>
 
-    <div class="agent-header">
-      <h1>{{ agent.name }}</h1>
+  @if (loading()) {
+    <!-- Esqueleto mientras carga -->
+    <div class="card custom-card agent-hero placeholder-glow">
+      <div class="card-body d-flex gap-4 align-items-center">
+        <span class="placeholder agent-hero-img"></span>
+        <div class="flex-fill">
+          <span class="placeholder col-5 mb-3 d-block" style="height: 1.75rem"></span>
+          <span class="placeholder col-9 d-block mb-2"></span>
+          <span class="placeholder col-7 d-block"></span>
+        </div>
+      </div>
+    </div>
+    <div class="row g-4">
+      <div class="col-xl-8">
+        <div class="card custom-card placeholder-glow">
+          <div class="card-body">
+            @for (w of [10, 8, 11, 6, 9, 7]; track $index) {
+              <span class="placeholder d-block mb-3" [class]="'col-' + w"></span>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="col-xl-4">
+        <div class="card custom-card placeholder-glow">
+          <div class="card-body"><span class="placeholder col-12" style="height: 10rem"></span></div>
+        </div>
+      </div>
+    </div>
+  } @else if (notFound()) {
+    <div class="card custom-card">
+      <div class="card-body text-center py-5">
+        <span class="avatar avatar-xl avatar-rounded bg-primary-transparent mb-3">
+          <i class="ri-robot-2-line fs-28"></i>
+        </span>
+        <h5 class="fw-semibold">No encontramos este agente</h5>
+        <p class="text-muted mb-4">Puede que ya no esté disponible o que el enlace esté mal escrito.</p>
+        <a routerLink="/agents/view-agents" class="btn btn-primary">Ver agentes disponibles</a>
+      </div>
+    </div>
+  } @else if (agent(); as a) {
+    <!-- ================= Hero ================= -->
+    <div class="card custom-card agent-hero">
+      <div class="card-body">
+        <div class="agent-hero-main">
+          <span class="agent-hero-img">
+            @if (a.image) {
+              <img [src]="a.image" [alt]="a.name" />
+            } @else {
+              <i class="ri-robot-2-line"></i>
+            }
+          </span>
+          <div class="min-w-0">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span class="badge bg-success-transparent"><i class="ri-checkbox-blank-circle-fill fs-8 me-1"></i>Disponible</span>
+              <span class="badge bg-primary-transparent"><i class="ri-sparkling-2-line me-1"></i>Agente IA</span>
+            </div>
+            <h1 class="agent-title">{{ a.name }}</h1>
+            @if (a.lead) {
+              <p class="agent-lead">{{ a.lead }}</p>
+            }
+          </div>
+        </div>
 
-      <div class="agent-image">
-        <img [src]="agent.image" alt="Foto del agente" />
+        <div class="agent-hero-cta">
+          @if (a.price_monthly !== null) {
+            <div class="agent-price">
+              <span class="agent-price-value">${{ a.price_monthly | number: '1.0-2' }}</span>
+              <span class="text-muted">/ mes</span>
+            </div>
+          }
+          <button type="button" class="btn btn-primary btn-lg btn-wave" (click)="hire(a.slug)">
+            <i class="ri-rocket-2-line me-1"></i> Contratar agente
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="buttons mb-4">
-      <button class="btn btn-primary label-btn">
-        <i class="ri-heart-2-line label-btn-icon me-2"></i>
-        Favoritos
-      </button>
-
-      <button class="btn btn-success label-btn label-end mx-2" (click)="goToCreateAgent(agent.slug)">
-        Crear Agente
-        <i class="ri-function-add-line label-btn-icon ms-2"></i>
-      </button>
-    </div>
-
-    <div class="agent-info">
-      <quill-view [content]="agent.description"></quill-view>
-
-      <div class="meta-box">
-        <div>
-          <span>Fecha creación: </span>
-          <span>{{ agent.created_at | date }}</span>
+    <div class="row g-4">
+      <!-- ================= Descripción ================= -->
+      <div class="col-xl-8">
+        <div class="card custom-card">
+          <div class="card-header">
+            <div class="card-title"><i class="ri-file-text-line me-1 text-primary"></i> Sobre este agente</div>
+          </div>
+          <div class="card-body">
+            @if (hasDescription()) {
+              <div class="agent-prose">
+                <quill-view [content]="a.description" theme="snow"></quill-view>
+              </div>
+            } @else {
+              <p class="text-muted mb-0">Este agente todavía no tiene una descripción detallada.</p>
+            }
+          </div>
         </div>
       </div>
 
-      <div class="buttons mb-4 mt-2">
-        <button class="btn btn-primary label-btn">
-          <i class="ri-heart-2-line label-btn-icon me-2"></i>
-          Favoritos
-        </button>
+      <!-- ================= Lateral ================= -->
+      <div class="col-xl-4">
+        <div class="agent-aside">
+          @if (a.features.length) {
+            <div class="card custom-card">
+              <div class="card-header justify-content-between">
+                <div class="card-title">Qué incluye</div>
+                <span class="badge bg-primary-transparent">{{ a.features.length }}</span>
+              </div>
+              <div class="card-body">
+                <ul class="agent-features">
+                  @for (f of a.features; track $index) {
+                    <li>
+                      <span class="agent-feature-check"><i class="ri-check-line"></i></span>
+                      <span>{{ f }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
+          }
 
-        <button class="btn btn-success label-btn label-end mx-2" (click)="goToCreateAgent(agent.slug)">
-          Crear Agente
-          <i class="ri-function-add-line label-btn-icon ms-2"></i>
-        </button>
+          <div class="card custom-card agent-plan">
+            <div class="card-body">
+              <p class="fw-semibold mb-3">Planes</p>
+              <div class="agent-plan-row">
+                <div>
+                  <span class="d-block fw-medium">Mensual</span>
+                  <span class="fs-12 text-muted">Cancela cuando quieras</span>
+                </div>
+                <span class="fw-semibold">
+                  @if (a.price_monthly !== null) { ${{ a.price_monthly | number: '1.0-2' }} } @else { — }
+                </span>
+              </div>
+              <div class="agent-plan-row">
+                <div>
+                  <span class="d-block fw-medium">Anual <span class="badge bg-success-transparent ms-1">1 mes gratis</span></span>
+                  <span class="fs-12 text-muted">Pagas 11 meses</span>
+                </div>
+                <span class="fw-semibold">
+                  @if (a.price_yearly !== null) { ${{ a.price_yearly | number: '1.0-2' }} } @else { — }
+                </span>
+              </div>
+              <button type="button" class="btn btn-primary w-100 mt-3" (click)="hire(a.slug)">
+                Contratar agente
+              </button>
+              @if (a.updated_at) {
+                <p class="fs-11 text-muted text-center mt-3 mb-0">
+                  <i class="ri-time-line"></i> Actualizado el {{ a.updated_at | date: 'dd/MM/yyyy' }}
+                </p>
+              }
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <h4>Más agentes</h4>
-    <div class="more-agents pb-3">
-      @for (card of agentCards; track $index) {
-      <div
-        class="col-xxl-8 col-xl-12 col-lg-12 col-md-12 col-sm-12 mt-xxl-0 mt-3"
-      >
-        <div class="border rounded p-3">
-          <div class="d-sm-flex d-block align-items-top mb-3">
-            <div class="d-flex flex-fill align-items-start gap-3">
-              <div>
-                <span class="avatar avatar-rounded">
-                  <img [src]="card.imageUrl" alt="" />
-                </span>
-              </div>
-              <div class="title-agent lh-1 me-2">
-                <p class="mb-1 fw-semibold fs-14">{{card.title}}</p>
-                <div class="fs-11 text-muted">Update on Nov, 2025 - v1</div>
-                <div class="agent-actions p-0 mt-2">
-                  <button
-                    class="btn btn-info label-btn"
-                    (click)="goToAgentDetail(card.slug); $event.stopPropagation()"
-                  >
-                    <i class="ri-book-read-fill label-btn-icon me-2"></i>
-                    Leer Más
+    <!-- ================= Más agentes ================= -->
+    @if (moreAgents().length) {
+      <div class="d-flex align-items-center justify-content-between mt-2 mb-3">
+        <h5 class="fw-semibold mb-0">Más agentes</h5>
+        <a routerLink="/agents/view-agents" class="fs-13">Ver todos <i class="ri-arrow-right-line"></i></a>
+      </div>
+      <div class="row g-4 mb-4">
+        @for (o of moreAgents(); track o.slug) {
+          <div class="col-md-6 col-xl-4">
+            <div class="card custom-card agent-mini h-100 mb-0">
+              <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                  <span class="agent-mini-img">
+                    @if (o.image) {
+                      <img [src]="o.image" [alt]="o.name" />
+                    } @else {
+                      <i class="ri-robot-2-line"></i>
+                    }
+                  </span>
+                  <div class="min-w-0">
+                    <p class="fw-semibold mb-0 text-truncate">{{ o.name }}</p>
+                    @if (o.price_monthly !== null) {
+                      <span class="fs-12 text-muted">${{ o.price_monthly | number: '1.0-2' }} / mes</span>
+                    }
+                  </div>
+                </div>
+                <p class="text-muted fs-13 agent-mini-lead flex-fill">{{ o.lead }}</p>
+                <div class="d-flex gap-2">
+                  <a [routerLink]="['/agents/detalle', o.slug]" class="btn btn-sm btn-light flex-fill">Ver detalle</a>
+                  <button type="button" class="btn btn-sm btn-primary-light flex-fill" (click)="hire(o.slug)">
+                    Contratar
                   </button>
                 </div>
               </div>
             </div>
-            <div class="ps-sm-0 mt-sm-0 mt-3 ps-sm-0 ps-2">
-              <span class="badge bg-success">Activo</span>
-            </div>
           </div>
-          <div class="ps-sm-3 ps-0 mb-3">
-            <p class="fw-semibold mb-1 ps-2">Acerca de nuestro servicio😀</p>
-            <p class="mb-0 text-muted ps-2">{{card.lead}}</p>
-          </div>
-          <div class="product-images ps-sm-4 ps-0">
-            <div class="row">
-              <div
-                class="col-xl-6 d-flex align-items-start justify-content-sm-start mt-sm-0 mt-2 flex-wrap gap-2"
-              >
-                <button class="btn btn-sm btn-warning-light me-2">
-                  Reportar fallos
-                </button>
-                <button class="btn btn-sm btn-icon btn-success-light me-2">
-                  <i class="ri-thumb-up-line"></i>
-                </button>
-                <button class="btn btn-sm btn-icon btn-danger-light">
-                  <i class="ri-thumb-down-line"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        }
       </div>
-      }
-    </div>
-  </div>
+    }
+  }
 </div>
-} @else {
-<div class="text-center p-5">
-    <div
-      class="spinner-border text-primary"
-      role="status"
-      style="width: 3rem; height: 3rem"
-    >
-      <span class="visually-hidden">Cargando...</span>
-    </div>
-    <p class="mt-3 fw-semibold">Cargando Agente...</p>
-  </div>
-}

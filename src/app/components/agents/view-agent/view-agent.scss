@@ -1,101 +1,343 @@
-.btn-info{
-    background-color: #94999e !important;
-    color: white;
-    border-color: #94999e !important;
+.agent-page {
+  .card.custom-card {
+    margin-bottom: 1.5rem;
+  }
 }
 
-
-:host ::ng-deep .ql-editor {
-    padding: 0;
+.min-w-0 {
+  min-width: 0;
 }
 
-:host ::ng-deep .ql-container.ql-snow{
-    border: none !important;
+.agent-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.25rem 0 1rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+
+  &:hover {
+    color: var(--primary-color);
+  }
 }
 
-.agent-header {
+// ---------- Hero ----------
+.agent-hero {
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0%, var(--primary01), transparent 45%),
+    linear-gradient(135deg, var(--primary005), transparent 60%),
+    var(--custom-white);
+
+  .card-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    padding: 2rem;
+  }
+}
+
+.agent-hero-main {
   display: flex;
   align-items: center;
-  margin-bottom: 20px;
+  gap: 1.5rem;
+  flex: 1 1 26rem;
+  min-width: 0;
 }
 
-.agent-header h1 {
-  margin: 0;
-  font-size: 2rem;
-  line-height: 1.2;
-  flex-shrink: 1; // Evita que empuje la imagen
-}
-
-.agent-image {
-  width: 80px;
-  height: 80px;
-  border-radius: 8px;
-  overflow: hidden;
+.agent-hero-img {
   flex-shrink: 0;
-}
-
-
-.agent-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.ri-arrow-left-line{
-    position: absolute;
-    right: 30px;
-    font-size: 24px;
-}
-
-
-.agent-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 15px 18px;
-
-  .btn-read,
-  .btn-create {
-    flex: 1;
-    padding: 8px 12px;
-    border-radius: 10px;
-    border: none;
-    font-weight: 600;
-    transition: all .2s ease;
-  }
-
-  .btn-read {
-    background: #eaeaea;
-
-    &:hover {
-      background: #dcdcdc;
-    }
-  }
-
-  .btn-create {
-    background: #4CAF50;
-    color: #fff;
-
-    &:hover {
-      background: #43a047;
-    }
-  }
-}
-
-.avatar{
-  width: 70px;
-  height: 70px;
-  border-radius: 8px;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 1.25rem;
   overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--custom-white);
+  border: 1px solid var(--default-border);
+  box-shadow: 0 0.75rem 1.75rem rgba(var(--primary-rgb), 0.15);
+  color: var(--primary-color);
+  font-size: 2.5rem;
 
   img {
     width: 100%;
     height: 100%;
-    object-fit: scale-down;
+    object-fit: cover;
   }
 }
 
-.title-agent{
-    border-left: 1px solid #4f4f4f40;
-    padding-left: 10px;
+.agent-title {
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 0.4rem;
+}
+
+.agent-lead {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-muted);
+  max-width: 42rem;
+}
+
+.agent-hero-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+
+  .btn-lg {
+    padding-inline: 1.5rem;
+  }
+}
+
+.agent-price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+
+.agent-price-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--default-text-color);
+}
+
+// ---------- Descripción (HTML de Quill) ----------
+.agent-prose {
+  ::ng-deep {
+    .ql-container.ql-snow {
+      border: 0 !important;
+      font-family: inherit;
+    }
+
+    .ql-editor {
+      padding: 0;
+      font-size: 0.95rem;
+      line-height: 1.75;
+      color: var(--default-text-color);
+      overflow: visible;
+
+      > *:first-child {
+        margin-top: 0;
+      }
+
+      p {
+        margin-bottom: 0.9rem;
+      }
+
+      h1,
+      h2 {
+        font-size: 1.3rem;
+        font-weight: 700;
+        margin: 1.75rem 0 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--default-border);
+      }
+
+      h3 {
+        font-size: 1.08rem;
+        font-weight: 600;
+        margin: 1.4rem 0 0.5rem;
+      }
+
+      h4,
+      h5,
+      h6 {
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 1.2rem 0 0.4rem;
+      }
+
+      strong {
+        font-weight: 600;
+      }
+
+      a {
+        color: var(--primary-color);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      ol,
+      ul {
+        padding-left: 0;
+        margin-bottom: 1rem;
+      }
+
+      // Viñetas de Quill 2 (li[data-list="bullet"]) como marcas de verificación.
+      li[data-list='bullet'] {
+        padding-left: 1.9rem;
+        margin-bottom: 0.45rem;
+        position: relative;
+
+        > .ql-ui {
+          display: none;
+        }
+
+        &::before {
+          content: '\2713';
+          position: absolute;
+          left: 0;
+          top: 0.2rem;
+          width: 1.25rem;
+          height: 1.25rem;
+          border-radius: 50%;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.7rem;
+          font-weight: 700;
+          background: rgba(var(--success-rgb), 0.12);
+          color: rgb(var(--success-rgb));
+        }
+      }
+
+      li[data-list='ordered'] {
+        padding-left: 1.9rem;
+        margin-bottom: 0.45rem;
+      }
+
+      blockquote {
+        margin: 1.25rem 0;
+        padding: 0.9rem 1.1rem;
+        border-left: 4px solid var(--primary-color);
+        border-radius: 0 0.5rem 0.5rem 0;
+        background: var(--primary005);
+        font-style: normal;
+      }
+
+      img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 0.75rem;
+        margin: 0.5rem 0;
+        border: 1px solid var(--default-border);
+      }
+
+      pre.ql-syntax,
+      .ql-code-block-container {
+        border-radius: 0.5rem;
+      }
+    }
+  }
+}
+
+// ---------- Lateral ----------
+.agent-aside {
+  position: sticky;
+  top: 5.5rem;
+}
+
+.agent-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+  }
+}
+
+.agent-feature-check {
+  flex-shrink: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--success-rgb), 0.12);
+  color: rgb(var(--success-rgb));
+  font-size: 0.85rem;
+}
+
+.agent-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--default-border);
+  border-radius: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+// ---------- Más agentes ----------
+.agent-mini {
+  transition: transform 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.07);
+  }
+}
+
+.agent-mini-img {
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary01);
+  color: var(--primary-color);
+  font-size: 1.3rem;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.agent-mini-lead {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+// ---------- Responsive ----------
+@media (max-width: 767.98px) {
+  .agent-hero .card-body {
+    padding: 1.25rem;
+  }
+
+  .agent-hero-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .agent-hero-img {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .agent-title {
+    font-size: 1.45rem;
+  }
+
+  .agent-hero-cta {
+    width: 100%;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .agent-aside {
+    position: static;
+  }
 }

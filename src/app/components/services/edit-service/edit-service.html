@@ -1,117 +1,42 @@
-<app-breadcrumb
-  title="Admin Services"
-  [subtitle]="false"
-  active_item="Editar Servicio {{ serviceForm.get('name')?.value }}"
-></app-breadcrumb>
+<app-breadcrumb title="Servicios" [subtitle]="false" active_item="Editar servicio"></app-breadcrumb>
 
-<div class="row">
-  <div class="col-xl-12">
-    <div class="card custom-card">
-      <div class="card-body">
-        <form [formGroup]="serviceForm" (ngSubmit)="updateService()">
-          <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12">
-            <label for="name" class="form-label">Nombre del servicio:</label>
-            <input
-              type="text"
-              class="form-control"
-              id="name"
-              formControlName="name"
-            />
-          </div>
-          <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mt-3">
-            <label for="image" class="form-label">Imagen del servicio:</label>
-            <input
-              type="file"
-              class="form-control"
-              id="image"
-              (change)="onFileSelected($event)"
-              accept="image/*"
-            />
-            <div *ngIf="currentImage" class="mt-2">
-              <p>Imagen actual:</p>
-              <img
-                [src]="currentImage"
-                alt="Current Service Image"
-                style="max-width: 200px; height: auto"
-              />
-            </div>
-          </div>
+<div class="svc-page-head">
+  <p class="mb-0 text-muted">
+    @if (service(); as s) {
+      Editando <strong class="text-default">{{ s.name }}</strong>. Los cambios se verán en el panel de tus clientes al guardar.
+    } @else {
+      Los cambios se verán en el panel de tus clientes al guardar.
+    }
+  </p>
+  <a routerLink="/services/view-service" class="btn btn-outline-light btn-sm">
+    <i class="ri-arrow-left-line me-1"></i> Volver a servicios
+  </a>
+</div>
 
-          <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mt-3">
-            <label for="lead" class="form-label">Lead:</label>
-            <input
-              type="text"
-              class="form-control"
-              id="lead"
-              formControlName="lead"
-            />
-          </div>
-
-          <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mt-3">
-            <label for="description" class="form-label">Descripción:</label>
-
-            <quill-editor
-              formControlName="description"
-              placeholder="Escribe la descripción de tu servicio..."
-              id="editor"
-              [modules]="modules"
-            >
-            </quill-editor>
-          </div>
-
-          <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mt-3">
-            <label for="price_monthly" class="form-label">Precio:</label>
-            <input
-              type="number"
-              class="form-control"
-              id="price_monthly"
-              formControlName="price_monthly"
-              min="0"
-              step="0.01"
-            />
-          </div>
-          <div
-            formArrayName="features"
-            class="col-12 mt-3"
-            *ngFor="let feature of features.controls; let i = index"
-          >
-            <label for="feature-{{ i }}" class="form-label"
-              >Característica {{ i + 1 }}:</label
-            >
-            <div class="input-group mb-3">
-              <input
-                type="text"
-                class="form-control"
-                id="feature-{{ i }}"
-                [formControlName]="i"
-              />
-              <button
-                type="button"
-                class="btn btn-danger"
-                (click)="removeFeature(i)"
-              >
-                <i class="ri-delete-bin-6-line"></i>
-              </button>
-              <button
-                class="btn btn-success"
-                type="button"
-                (click)="addFeature()"
-              >
-                <i class="ri-add-line"></i>
-              </button>
-            </div>
-          </div>
-          <div class="col-12 mt-4">
-            <button
-              type="submit"
-              class="btn btn-primary"
-              [disabled]="serviceForm.invalid"
-            >
-              Actualizar Servicio
-            </button>
-          </div>
-        </form>
-      </div>
+@if (loading()) {
+  <div class="card custom-card">
+    <div class="card-body text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="mt-3 mb-0 text-muted">Cargando servicio...</p>
     </div>
   </div>
-</div>
+} @else if (loadError()) {
+  <div class="card custom-card">
+    <div class="card-body text-center py-5">
+      <span class="avatar avatar-lg avatar-rounded bg-danger-transparent mb-3">
+        <i class="ri-error-warning-line fs-24"></i>
+      </span>
+      <p class="fw-medium mb-1">No pudimos cargar este servicio</p>
+      <p class="text-muted fs-13">Puede que se haya eliminado o que haya un problema de conexión.</p>
+      <button type="button" class="btn btn-primary-light btn-sm" (click)="load()">Reintentar</button>
+    </div>
+  </div>
+} @else {
+  <app-service-form
+    mode="edit"
+    [initial]="service()"
+    [currentImageUrl]="currentImage()"
+    [saving]="saving()"
+    (save)="update($event)"
+  ></app-service-form>
+}

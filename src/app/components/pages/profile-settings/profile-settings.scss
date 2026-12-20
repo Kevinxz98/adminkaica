@@ -1,15 +1,405 @@
-::ng-deep{
-    .back{
-        position: absolute;
-        right: 5px;
-        top: 10px;
-    }
+.min-w-0 {
+  min-width: 0;
+}
 
-    .disabled{
-        background-color: #e9ecef;
-    }
+// ---------- Encabezado ----------
+.ps-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 1.5rem 1.75rem;
+  margin-bottom: 1.25rem;
+  border-radius: 1.1rem;
+  background:
+    radial-gradient(circle at 95% 0%, rgba(var(--primary-rgb), 0.22), transparent 50%),
+    linear-gradient(135deg, rgba(var(--primary-rgb), 0.1), rgba(var(--primary-rgb), 0.02));
+  border: 1px solid rgba(var(--primary-rgb), 0.12);
+}
 
-    .avatar img{
-        object-fit: cover;
+.ps-hero-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  font-size: 1.6rem;
+  color: #fff;
+  background: linear-gradient(135deg, rgb(var(--primary-rgb)), rgba(var(--primary-rgb), 0.6));
+  box-shadow: 0 0.5rem 1.25rem rgba(var(--primary-rgb), 0.25);
+}
+
+.ps-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.ps-subtitle {
+  margin: 0.2rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.ps-back {
+  flex: none;
+}
+
+// ---------- Foto ----------
+.ps-photo {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 2px dashed transparent;
+  transition: border-color 0.15s, background-color 0.15s;
+
+  &.is-dragging {
+    border-color: rgba(var(--primary-rgb), 0.6);
+    background: rgba(var(--primary-rgb), 0.05);
+  }
+}
+
+.ps-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+  margin: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, rgb(var(--primary-rgb)), rgba(var(--primary-rgb), 0.6));
+  box-shadow: 0 0 0 4px var(--custom-white), 0 0.5rem 1.25rem rgba(var(--primary-rgb), 0.25);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &:hover .ps-avatar-overlay,
+  &:focus-within .ps-avatar-overlay,
+  &.is-busy .ps-avatar-overlay {
+    opacity: 1;
+  }
+}
+
+.ps-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ps-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(var(--danger-rgb));
+  background: rgba(var(--danger-rgb), 0.08);
+}
+
+// ---------- Formularios ----------
+.ps-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.ps-readonly {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: calc(1.5em + 1rem + 2px);
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--default-border);
+  background: rgba(var(--light-rgb), 0.6);
+  font-size: 0.875rem;
+}
+
+.ps-counter {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+
+  &.is-over {
+    color: rgb(var(--danger-rgb));
+    font-weight: 600;
+  }
+}
+
+.ps-link {
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.ps-eye {
+  font-size: 0.75rem;
+}
+
+// ---------- Listas de seguridad y notificaciones ----------
+.ps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem 1.25rem;
+
+    + li {
+      border-top: 1px solid var(--default-border);
     }
+  }
+}
+
+.ps-list-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  font-size: 1.15rem;
+  color: rgb(var(--tone));
+  background: rgba(var(--tone), 0.12);
+}
+
+.ps-list-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  margin: 0;
+
+  strong {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+}
+
+label.ps-list-text {
+  cursor: pointer;
+}
+
+.ps-badge {
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  border-radius: 2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(var(--light-rgb), 1);
+
+  &.is-success {
+    color: rgb(var(--success-rgb));
+    background: rgba(var(--success-rgb), 0.12);
+  }
+
+  &.is-warning {
+    color: rgb(var(--warning-rgb));
+    background: rgba(var(--warning-rgb), 0.15);
+  }
+}
+
+.ps-switch-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+}
+
+.ps-switch {
+  width: 2.5rem;
+  height: 1.3rem;
+  cursor: pointer;
+}
+
+.ps-note {
+  margin: 0;
+  padding: 0.6rem 1.25rem 0.9rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--default-border);
+}
+
+// ---------- Barra de guardado ----------
+// Va por encima del botón del chat de soporte (z-index 9998) para que no tape "Guardar".
+.ps-savebar {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 1rem;
+  background: var(--custom-white);
+  border: 1px solid rgba(var(--primary-rgb), 0.25);
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.15);
+  animation: ps-rise 0.2s ease-out;
+}
+
+.ps-savebar-text {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 0.875rem;
+
+  i {
+    font-size: 1.15rem;
+    color: rgb(var(--primary-rgb));
+  }
+}
+
+.ps-savebar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+@keyframes ps-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+// ---------- Estados ----------
+.ps-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.5rem 1rem;
+}
+
+.ps-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
+  color: rgb(var(--danger-rgb));
+  background: rgba(var(--danger-rgb), 0.1);
+}
+
+.ps-skeleton-card {
+  border-radius: 0.75rem;
+  background: linear-gradient(90deg, rgba(var(--light-rgb), 1) 25%, rgba(var(--light-rgb), 0.5) 50%, rgba(var(--light-rgb), 1) 75%);
+  background-size: 200% 100%;
+  animation: ps-shimmer 1.3s infinite;
+}
+
+@keyframes ps-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-skeleton-card,
+  .ps-savebar {
+    animation: none;
+  }
+}
+
+// ---------- Responsivo ----------
+@media (max-width: 575.98px) {
+  // Deja espacio para que el botón del chat de soporte no tape el último interruptor.
+  :host {
+    display: block;
+    padding-bottom: 4.5rem;
+  }
+
+  .ps-hero {
+    padding: 1.25rem 1.1rem;
+    gap: 0.9rem;
+  }
+
+  .ps-hero-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.3rem;
+  }
+
+  .ps-title {
+    font-size: 1.2rem;
+  }
+
+  .ps-back {
+    width: 100%;
+  }
+
+  .ps-photo {
+    flex-direction: column;
+    text-align: center;
+    padding: 0.5rem;
+
+    .d-flex {
+      justify-content: center;
+    }
+  }
+
+  .ps-confirm {
+    justify-content: center;
+
+    > span {
+      width: 100%;
+    }
+  }
+
+  .ps-list li {
+    padding: 0.8rem 1rem;
+    gap: 0.7rem;
+  }
+
+  .ps-savebar {
+    bottom: 0.5rem;
+    padding: 0.75rem;
+    gap: 0.6rem;
+  }
+
+  .ps-savebar-text {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ps-savebar-actions {
+    width: 100%;
+
+    .btn {
+      flex: 1 1 0;
+    }
+  }
 }

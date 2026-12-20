@@ -1,92 +1,296 @@
-<!-- Start::page-header -->
-<div
-  class="d-flex align-items-center justify-content-between mb-3 page-header-breadcrumb flex-wrap gap-2"
->
-  <div>
-    <h1 class="page-title fw-medium fs-20 mb-0">Dashboard</h1>
+<!-- ================= Bienvenida ================= -->
+<section class="hm-hero">
+  <div class="hm-hero-text">
+    <span class="hm-date">{{ today }}</span>
+    <h1 class="hm-title">{{ greeting() }} 👋</h1>
+    <p class="hm-sub">
+      @if (loading()) {
+        Estamos revisando cómo van tus agentes…
+      } @else if (loadError()) {
+        Bienvenido a Kaica, tu equipo de agentes con inteligencia artificial.
+      } @else if (!agents().length) {
+        Bienvenido a Kaica. Contrata tu primer agente y deja que atienda a tus clientes por ti, a cualquier hora.
+      } @else if (weekLoading() || weekError()) {
+        Tienes {{ activeCount() }} de {{ agents().length }} {{ agents().length === 1 ? 'agente activo' : 'agentes activos' }}. Aquí tienes el resumen de tu cuenta.
+      } @else if (weekMessages() > 0) {
+        Esta semana tus agentes atendieron <strong>{{ fmt(weekMessages()) }}</strong>
+        {{ weekMessages() === 1 ? 'mensaje' : 'mensajes' }}. ¡Siguen trabajando por ti!
+      } @else {
+        Tienes {{ agents().length }} {{ agents().length === 1 ? 'agente' : 'agentes' }}. Aún no hay mensajes esta semana:
+        comparte tu agente para que tus clientes empiecen a escribirle.
+      }
+    </p>
+    <div class="hm-hero-actions">
+      @if (!loading() && !agents().length) {
+        <a routerLink="/agents/view-agents" class="btn btn-primary btn-lg"><i class="ri-add-line me-1"></i>Contratar mi primer agente</a>
+      } @else {
+        <a routerLink="/agents/my-agents" class="btn btn-primary"><i class="ri-robot-2-line me-1"></i>Mis agentes</a>
+        <a routerLink="/agents/view-agents" class="btn btn-light"><i class="ri-add-line me-1"></i>Contratar otro</a>
+      }
+    </div>
+    <p class="hm-beta"><span class="hm-beta-pill">Beta</span> Kaica está en fase beta y puedes usar los agentes gratis. Si algo falla,
+      <a routerLink="/agents/view-agents" [queryParams]="{ reportar: 1 }">avísanos</a>.</p>
   </div>
-  <div class="d-flex align-items-center gap-2 flex-wrap">
-    <!--<div class="form-group">
-      <spk-flatpickr
-        [placeholder]="'2025-06-01 to 2025-12-30'"
-        [class]="''"
-        class="breadcrumb-input active"
-        [mode]="'range'"
-        [altInput]="false"
-        [convertModelValue]="true"
-        [enableTime]="false"
-        [dateFormat]="'Y-m-d'"
-      ></spk-flatpickr>
-    </div>-->
-    <div class="btn-list">
-      <button class="btn btn-icon btn-primary btn-wave me-2">
-        <i class="ri-refresh-line"></i>
-      </button>
-      <button class="btn btn-icon btn-primary btn-wave me-0">
-        <i class="ri-filter-3-line"></i>
-      </button>
+  <img src="./assets/images/media/imagenBot.png" alt="" class="hm-hero-img" />
+</section>
+
+<!-- ================= Avisos ================= -->
+@for (al of alerts(); track al.agent.publicKey) {
+  <div [class]="'hm-alert is-' + al.tone">
+    <i [class]="al.icon"></i>
+    <span class="hm-alert-text">{{ al.text }}</span>
+    <a [routerLink]="al.link" [class]="'btn btn-sm btn-' + al.tone">{{ al.cta }}</a>
+  </div>
+}
+
+@if (loadError()) {
+  <div class="card custom-card">
+    <div class="card-body hm-empty">
+      <span class="hm-empty-icon is-danger"><i class="ri-wifi-off-line"></i></span>
+      <h6 class="fw-semibold mb-1">No pudimos cargar tus agentes</h6>
+      <p class="text-muted fs-13 mb-3">Revisa tu conexión e inténtalo de nuevo.</p>
+      <button type="button" class="btn btn-sm btn-primary" (click)="load()"><i class="ri-refresh-line me-1"></i>Reintentar</button>
     </div>
   </div>
-</div>
-<!-- End::page-header -->
+} @else {
+  <!-- ================= Indicadores ================= -->
+  <div class="hm-kpis">
+    <div class="hm-kpi" style="--tone: var(--primary-rgb)">
+      <span class="hm-kpi-icon"><i class="ri-robot-2-line"></i></span>
+      <div class="min-w-0">
+        <span class="hm-kpi-label">Agentes activos</span>
+        @if (loading()) { <span class="sk sk-val"></span> } @else {
+          <span class="hm-kpi-value">{{ activeCount() }}<small> de {{ agents().length }}</small></span>
+        }
+      </div>
+    </div>
+    <div class="hm-kpi" style="--tone: var(--success-rgb)">
+      <span class="hm-kpi-icon"><i class="ri-calendar-check-line"></i></span>
+      <div class="min-w-0">
+        <span class="hm-kpi-label">Mensajes esta semana</span>
+        @if (loading() || weekLoading()) { <span class="sk sk-val"></span> } @else {
+          <span class="hm-kpi-value">{{ weekError() ? '—' : fmt(weekMessages()) }}</span>
+          @if (trend() !== null && !weekError()) {
+            <span class="hm-trend" [class.is-down]="trend()! < 0">
+              <i [class]="trend()! < 0 ? 'ri-arrow-down-line' : 'ri-arrow-up-line'"></i>{{ trend()! > 0 ? '+' : '' }}{{ trend() }}% vs. semana pasada
+            </span>
+          }
+        }
+      </div>
+    </div>
+    <div class="hm-kpi" style="--tone: var(--warning-rgb)">
+      <span class="hm-kpi-icon"><i class="ri-message-3-line"></i></span>
+      <div class="min-w-0">
+        <span class="hm-kpi-label">Mensajes totales</span>
+        @if (loading()) { <span class="sk sk-val"></span> } @else {
+          <span class="hm-kpi-value">{{ fmt(totalMessages()) }}</span>
+        }
+      </div>
+    </div>
+    <div class="hm-kpi" style="--tone: var(--secondary-rgb)">
+      <span class="hm-kpi-icon"><i class="ri-time-line"></i></span>
+      <div class="min-w-0">
+        <span class="hm-kpi-label">Última actividad</span>
+        @if (loading()) { <span class="sk sk-val"></span> } @else {
+          <span class="hm-kpi-value hm-kpi-value-sm">{{ ago(lastActivity()) }}</span>
+        }
+      </div>
+    </div>
+  </div>
 
+  <div class="row g-4 mb-4">
+    <!-- ================= Actividad semanal ================= -->
+    <div class="col-xl-8">
+      <div class="card custom-card h-100 mb-0">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Actividad de la semana</div>
+            <span class="fs-12 text-muted">Mensajes y tokens de todos tus agentes en los últimos 7 días</span>
+          </div>
+        </div>
+        <div class="card-body">
+          @if (loading() || weekLoading()) {
+            <div class="hm-chart-sk"></div>
+          } @else if (weekError()) {
+            <div class="hm-empty">
+              <span class="hm-empty-icon is-danger"><i class="ri-line-chart-line"></i></span>
+              <p class="text-muted fs-13 mb-3">No pudimos cargar la actividad de la semana.</p>
+              <button type="button" class="btn btn-sm btn-primary-light" (click)="loadWeek()"><i class="ri-refresh-line me-1"></i>Reintentar</button>
+            </div>
+          } @else if (!week()) {
+            <div class="hm-empty">
+              <span class="hm-empty-icon"><i class="ri-bar-chart-2-line"></i></span>
+              <h6 class="fw-semibold mb-1">Aquí verás la actividad de tus agentes</h6>
+              <p class="text-muted fs-13 mb-0">Cuando tengas un agente activo, mostraremos sus mensajes día a día.</p>
+            </div>
+          } @else {
+            <app-chart-agent [chatbotStats]="week()"></app-chart-agent>
+          }
+        </div>
+      </div>
+    </div>
 
-<div class="col-xl-12">
-  <div class="card custom-card podcast-banner-card border-0 shadow-none">
+    <!-- ================= Primeros pasos / Ayuda ================= -->
+    <div class="col-xl-4">
+      @if (!onboardingDone()) {
+        <div class="card custom-card h-100 mb-0">
+          <div class="card-header">
+            <div class="flex-fill">
+              <div class="card-title">Primeros pasos</div>
+              <span class="fs-12 text-muted">{{ stepsDone() }} de {{ steps().length }} completados</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="hm-progress" role="progressbar" [attr.aria-valuenow]="stepsDone()" aria-valuemin="0" [attr.aria-valuemax]="steps().length">
+              <span [style.width.%]="(stepsDone() / steps().length) * 100"></span>
+            </div>
+            <ol class="hm-steps">
+              @for (s of steps(); track s.label; let i = $index) {
+                <li [class.is-done]="s.done">
+                  <span class="hm-step-dot">
+                    @if (s.done) { <i class="ri-check-line"></i> } @else { {{ i + 1 }} }
+                  </span>
+                  <div class="hm-step-text">
+                    <span class="hm-step-label">{{ s.label }}</span>
+                    @if (!s.done) { <span class="hm-step-hint">{{ s.hint }}</span> }
+                  </div>
+                  @if (!s.done && !loading()) {
+                    <a [routerLink]="s.link" class="btn btn-sm btn-primary-light">{{ s.cta }}</a>
+                  }
+                </li>
+              }
+            </ol>
+          </div>
+        </div>
+      } @else {
+        <ng-container *ngTemplateOutlet="help"></ng-container>
+      }
+    </div>
+  </div>
+
+  <!-- ================= Tus agentes ================= -->
+  @if (!loading() && agents().length) {
+    <div class="row g-4 mb-4">
+      <div class="col-xl-8">
+        <div class="card custom-card h-100 mb-0">
+          <div class="card-header justify-content-between">
+            <div class="card-title">Tus agentes</div>
+            <a routerLink="/agents/my-agents" class="fs-13">Ver todos <i class="ri-arrow-right-line"></i></a>
+          </div>
+          <div class="card-body p-0">
+            <ul class="hm-agents">
+              @for (a of topAgents(); track a.publicKey) {
+                <li>
+                  <a class="hm-agent" [routerLink]="['/agents/my-agents', a.publicKey, 'statistics']">
+                    <span class="hm-avatar" [style.background]="a.avatar ? null : a.color || 'var(--primary-color)'" [style.color]="textColor(a.color)">
+                      @if (a.avatar) {
+                        <img [src]="a.avatar" [alt]="a.name" (error)="onAvatarError(a)" />
+                      } @else {
+                        {{ initial(a.name) }}
+                      }
+                      <span class="hm-dot" [class]="'hm-dot ' + statuses[a.status].cls"></span>
+                    </span>
+                    <span class="hm-agent-main">
+                      <span class="hm-agent-name">{{ a.name }}</span>
+                      <span class="hm-agent-meta">
+                        <i [class]="channels[a.channel].icon"></i> {{ channels[a.channel].label }}
+                        <span class="hm-sep">·</span>
+                        <span [class]="'hm-status ' + statuses[a.status].cls">{{ statuses[a.status].label }}</span>
+                      </span>
+                    </span>
+                    <span class="hm-agent-stats">
+                      <strong>{{ fmt(a.messages) }}</strong>
+                      <small>{{ ago(a.lastAt) }}</small>
+                    </span>
+                    <i class="ri-arrow-right-s-line hm-chevron"></i>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="col-xl-4">
+        @if (!onboardingDone()) {
+          <ng-container *ngTemplateOutlet="help"></ng-container>
+        } @else {
+          <ng-container *ngTemplateOutlet="tips"></ng-container>
+        }
+      </div>
+    </div>
+  } @else if (!loading()) {
+    <div class="row g-4 mb-4">
+      <div class="col-12">
+        <ng-container *ngTemplateOutlet="help"></ng-container>
+      </div>
+    </div>
+  }
+
+  <!-- ================= Recomendados ================= -->
+  @if (recommended().length) {
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <h5 class="fw-semibold mb-0">{{ agents().length ? 'Haz crecer tu equipo' : 'Agentes para empezar' }}</h5>
+      <a routerLink="/agents/view-agents" class="fs-13">Ver catálogo <i class="ri-arrow-right-line"></i></a>
+    </div>
+    <div class="hm-reco">
+      @for (r of recommended(); track r.slug) {
+        <article class="card custom-card hm-reco-card mb-0">
+          <div class="card-body">
+            <div class="d-flex align-items-center gap-3 mb-2">
+              <span class="hm-reco-img">
+                @if (r.image) {
+                  <img [src]="r.image" [alt]="r.name" loading="lazy" (error)="onCatalogImageError(r)" />
+                } @else {
+                  <i class="ri-robot-2-line"></i>
+                }
+              </span>
+              <div class="min-w-0">
+                <p class="fw-semibold mb-0 text-truncate">{{ r.name }}</p>
+                <span class="fs-12 text-muted"><i [class]="channels[r.channel].icon"></i> {{ channels[r.channel].label }}
+                  @if (r.price !== null) { · ${{ fmt(r.price) }}/mes }</span>
+              </div>
+            </div>
+            <p class="hm-reco-lead">{{ r.lead }}</p>
+            <div class="d-flex gap-2">
+              <a [routerLink]="['/agents/detalle', r.slug]" class="btn btn-sm btn-light flex-fill">Ver detalles</a>
+              <button type="button" class="btn btn-sm btn-primary flex-fill" (click)="hire(r.slug)">Contratar</button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+}
+
+<!-- ================= Bloques reutilizables ================= -->
+<ng-template #help>
+  <div class="card custom-card h-100 mb-0 hm-help">
     <div class="card-body">
-      <div class="podcast-banner-card-background">
-        <img src="./assets/images/media/backgrounds/6.png" alt="" />
-      </div>
-      <div class="row">
-        <div class="col-xl-8">
-          <span class="badge bg-primary rounded-pill">Ultimas noticias</span>
-          <h2 class="fw-semibold mt-2">Disfruta de nuestros chatbot GRATIS</h2>
-          <p class="fs-16 mb-3 text-justify">
-            Accede a nuestros chatbots sin costo alguno y experimenta la
-            inteligencia artificial en su máxima expresión. ¡Comienza a chatear
-            ahora y descubre un mundo de posibilidades!
-            <br />
-            Recuerda que estamos en fase beta, por lo que es posible que
-            encuentres algunos errores o limitaciones. Agradecemos tu 
-            paciencia y comprensión mientras trabajamos para mejorar la
-            experiencia. ¡Gracias por ser parte de esta emocionante etapa!
-          </p>
-          <div class="fw-medium text-primary mb-4">
-            <i class="ri-robot-2-line"></i> 1 Agents deployed
-            <span class="ms-2 text-default fs-12 op-8"
-              ><i class="ri-user-community-fill"></i> +99 Users </span
-            >
-          </div>
-          <div class="btn-list">
-            <a (click)="goToCreateAgent('chatbot-ai-web'); $event.stopPropagation()" class="btn btn-lg btn-primary btn-w-lg">Empezar Ahora</a>
-            <!--<button class="btn btn-lg btn-primary-ghost btn-w-lg">
-              Try Premium
-            </button>-->
-          </div>
-        </div>
-        <div class="col-xl-4">
-          <img
-            src="./assets/images/media/imagenBot.png"
-            alt=""
-            class="podcast-banner-img img-fluid d-md-block d-none"
-            style="max-height: 350px;"
-          />
-        </div>
+      <span class="hm-help-icon"><i class="ri-customer-service-2-line"></i></span>
+      <h6 class="fw-semibold mt-3 mb-1">¿Necesitas ayuda?</h6>
+      <p class="text-muted fs-13 mb-3">Escríbenos por el chat de soporte o cuéntanos si algo no funciona como esperabas.</p>
+      <div class="d-grid gap-2">
+        @if (hasSupportChat()) {
+          <button type="button" class="btn btn-primary" (click)="openSupportChat()"><i class="ri-chat-smile-2-line me-1"></i>Hablar con soporte</button>
+        }
+        <a routerLink="/agents/view-agents" [queryParams]="{ reportar: 1 }" class="btn btn-outline-danger"><i class="ri-bug-line me-1"></i>Reportar un fallo</a>
       </div>
     </div>
   </div>
-</div>
+</ng-template>
 
-
-<div class="row row-cols-1 row-cols-xxl-3 row-cols-xl-3 row-cols-md-3">
-  @if (isLoading) { @for (i of [1,2, 3]; track i) {
-  <div class="col">
-    <app-spk-employee-card-skeleton />
+<ng-template #tips>
+  <div class="card custom-card h-100 mb-0">
+    <div class="card-header"><div class="card-title">Consejos para tus agentes</div></div>
+    <div class="card-body">
+      <ul class="hm-tips">
+        <li><i class="ri-lightbulb-flash-line"></i><span>Revisa las conversaciones cada semana y ajusta la información del agente con las preguntas que más se repiten.</span></li>
+        <li><i class="ri-link"></i><span>Pon el enlace o el widget en tu web, Instagram y WhatsApp Business para que más clientes lo encuentren.</span></li>
+        <li><i class="ri-price-tag-3-line"></i><span>Mantén al día precios, horarios y promociones para que responda sin errores.</span></li>
+      </ul>
+      <div class="d-grid gap-2 mt-3">
+        <a routerLink="/agents/view-agents" [queryParams]="{ reportar: 1 }" class="btn btn-sm btn-outline-danger"><i class="ri-bug-line me-1"></i>Reportar un fallo</a>
+      </div>
+    </div>
   </div>
-  } }@else{ @for(widget of Agentsdata;track $index){
-  <div class="col">
-    <spk-employee-card [widget]="widget"></spk-employee-card>
-  </div>
-  } }
-</div>
-
+</ng-template>

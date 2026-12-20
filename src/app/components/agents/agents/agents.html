@@ -1,131 +1,197 @@
-<app-breadcrumb
-  title="Agentes IA"
-  [subtitle]="false"
-  active_item="Agentes"
-></app-breadcrumb>
+<app-breadcrumb title="Agentes IA" [subtitle]="false" active_item="Catálogo"></app-breadcrumb>
 
-<div class="row custom-card-grid pb-3">
-  @if(loading){
-  <div class="text-center p-5">
-    <div
-      class="spinner-border text-primary"
-      role="status"
-      style="width: 3rem; height: 3rem"
-    >
-      <span class="visually-hidden">Cargando...</span>
-    </div>
-    <p class="mt-3 fw-semibold">Cargando Agentes...</p>
+<!-- Encabezado -->
+<section class="cg-hero">
+  <div class="cg-hero-text">
+    <span class="cg-eyebrow"><i class="ri-sparkling-2-line"></i> Agentes IA de Kaica</span>
+    <h1 class="cg-title">Elige el agente para tu negocio</h1>
+    <p class="cg-sub">Atienden a tus clientes por chat web, WhatsApp o voz. Contrata uno y lo configuras en pocos pasos.</p>
   </div>
-  }@else { @for (card of agentCards; track $index) {
-  <div class="col-xxl-12 col-xl-12 col-lg-12 col-md-12 col-sm-12 mt-xxl-0">
-    <div class="border rounded p-3">
-      <div class="d-sm-flex d-block align-items-top mb-3">
-        <div class="d-flex flex-fill align-items-start gap-3">
-          <div>
-            <span class="avatar avatar-rounded">
-              <img [src]="card.imageUrl" alt="" />
-            </span>
-          </div>
-          <div class="title-agent lh-1 me-2">
-            <p class="mb-1 fw-semibold fs-14">{{card.title}}</p>
-            <div class="fs-11 text-muted">Update on Nov, 2025 - v1</div>
-            <div class="agent-actions p-0 mt-2">
-              <button
-                class="btn-read"
-                (click)="goToAgentDetail(card.slug); $event.stopPropagation()"
-              >
-                Leer Más
-              </button>
+  <button type="button" class="cg-bug-btn" (click)="openReport()">
+    <span class="cg-bug-icon"><i class="ri-bug-line"></i></span>
+    <span class="cg-bug-text">
+      <strong>Reportar un fallo</strong>
+      <small>¿Algo no funciona? Avísanos</small>
+    </span>
+    <i class="ri-arrow-right-line cg-bug-arrow"></i>
+  </button>
+</section>
 
-              <button
-                class="btn-create"
-                (click)="goToCreateAgent(card.slug); $event.stopPropagation()"
-              >
-                Contratar
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="ps-sm-0 mt-sm-0 mt-3 ps-sm-0 ps-2">
-          <span class="badge bg-success">Activo</span>
+@if (loading()) {
+  <div class="cg-grid">
+    @for (i of [1, 2, 3]; track i) {
+      <div class="card custom-card cg-card cg-skeleton">
+        <div class="cg-media"></div>
+        <div class="card-body">
+          <span class="sk sk-title"></span>
+          <span class="sk"></span>
+          <span class="sk sk-short"></span>
         </div>
       </div>
-      <div class="ps-sm-3 ps-0 mb-3">
-        <p class="fw-semibold mb-1 ps-2">Acerca de nuestro servicio😀</p>
-        <p class="mb-0 text-muted ps-2">{{card.lead}}</p>
-      </div>
-      <div class="product-images ps-sm-4 ps-0">
-        <div class="row">
-          <div
-            class="col-xl-6 d-flex align-items-start justify-content-sm-start mt-sm-0 mt-2 flex-wrap gap-2"
-          >
-            <button (click)="openFailsForm(card)" class="btn btn-sm btn-warning-light me-2">
-              Reportar fallos
-            </button>
-
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  } }
-</div>
-
-@if (reportCard) {
-<div class="card custom-card" id="bugReportCard">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h4 class="card-title mb-0">Reportar un fallo: {{ reportCard.title }}</h4>
-    <button type="button" class="btn-close" aria-label="Cerrar" (click)="closeReportForm()"></button>
-  </div>
-  <div class="card-body">
-    @if (reportStatus === 'sent') {
-    <div class="text-center py-4">
-      <i class="ri-checkbox-circle-line text-success" style="font-size: 3rem"></i>
-      <h5 class="mt-2 mb-1">¡Reporte enviado!</h5>
-      <p class="text-muted mb-4">
-        Gracias por avisarnos. Recibimos tu reporte sobre <strong>{{ reportCard.title }}</strong>
-        y lo revisaremos lo antes posible. Si necesitamos más detalles, te escribiremos a tu correo.
-      </p>
-      <button type="button" class="btn btn-outline-primary me-2" (click)="newReport()">Enviar otro reporte</button>
-      <button type="button" class="btn btn-primary" (click)="closeReportForm()">Cerrar</button>
-    </div>
-    } @else {
-    <form [formGroup]="formReport" (ngSubmit)="submitBugReport()">
-      <div class="mb-3">
-        <label for="issueDescription" class="form-label">Descripción del fallo <span class="text-danger">*</span></label>
-        <textarea
-          class="form-control"
-          id="issueDescription"
-          rows="4"
-          maxlength="5000"
-          placeholder="Describe el fallo que has encontrado..."
-          formControlName="issueDescription"
-          [class.is-invalid]="formReport.get('issueDescription')?.invalid && formReport.get('issueDescription')?.touched"
-        ></textarea>
-        <div class="invalid-feedback">Cuéntanos qué fallo encontraste.</div>
-      </div>
-      <div class="mb-3">
-        <label for="stepsToReproduce" class="form-label">Pasos para reproducir (opcional)</label>
-        <textarea
-          class="form-control"
-          id="stepsToReproduce"
-          rows="4"
-          maxlength="5000"
-          placeholder="Indica los pasos para reproducir el fallo..."
-          formControlName="stepsToReproduce"
-        ></textarea>
-      </div>
-      <button type="submit" class="btn btn-primary" [disabled]="reportStatus === 'sending'">
-        @if (reportStatus === 'sending') {
-        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-        Enviando...
-        } @else {
-        Enviar reporte
-        }
-      </button>
-      <button type="button" class="btn btn-light ms-2" (click)="closeReportForm()" [disabled]="reportStatus === 'sending'">Cancelar</button>
-    </form>
     }
   </div>
-</div>
+} @else if (loadError()) {
+  <div class="card custom-card">
+    <div class="card-body cg-empty">
+      <span class="cg-empty-icon is-danger"><i class="ri-wifi-off-line"></i></span>
+      <h6 class="fw-semibold mb-1">No pudimos cargar los agentes</h6>
+      <p class="text-muted fs-13 mb-3">Revisa tu conexión e inténtalo de nuevo.</p>
+      <button type="button" class="btn btn-sm btn-primary" (click)="load()"><i class="ri-refresh-line me-1"></i>Reintentar</button>
+    </div>
+  </div>
+} @else if (!agents().length) {
+  <div class="card custom-card">
+    <div class="card-body cg-empty">
+      <span class="cg-empty-icon"><i class="ri-robot-2-line"></i></span>
+      <h6 class="fw-semibold mb-1">Aún no hay agentes disponibles</h6>
+      <p class="text-muted fs-13 mb-0">Muy pronto publicaremos nuevos agentes.</p>
+    </div>
+  </div>
+} @else {
+  <!-- Búsqueda y canal -->
+  <div class="cg-toolbar">
+    <div class="cg-search">
+      <i class="ri-search-line"></i>
+      <input type="search" class="form-control" placeholder="Buscar agente o función" aria-label="Buscar agente"
+        [value]="search()" (input)="search.set($any($event.target).value)" />
+    </div>
+    @if (usedChannels().length > 1) {
+      <div class="cg-segmented" role="group" aria-label="Filtrar por canal">
+        <button type="button" [class.active]="channelFilter() === 'all'" (click)="channelFilter.set('all')">Todos</button>
+        @for (ch of usedChannels(); track ch) {
+          <button type="button" [class.active]="channelFilter() === ch" (click)="channelFilter.set(ch)">
+            <i [class]="channels[ch].icon"></i> {{ channels[ch].label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (!filtered().length) {
+    <div class="card custom-card">
+      <div class="card-body cg-empty">
+        <span class="cg-empty-icon"><i class="ri-search-eye-line"></i></span>
+        <h6 class="fw-semibold mb-2">Ningún agente coincide</h6>
+        <button type="button" class="btn btn-sm btn-primary-light" (click)="clearFilters()">Quitar filtros</button>
+      </div>
+    </div>
+  } @else {
+    <div class="cg-grid">
+      @for (a of filtered(); track a.id) {
+        <article class="card custom-card cg-card">
+          <a class="cg-media" [routerLink]="['/agents/detalle', a.slug]" tabindex="-1" [attr.aria-label]="'Ver ' + a.name">
+            @if (a.image) {
+              <img [src]="a.image" [alt]="a.name" loading="lazy" (error)="onImageError(a)" />
+            } @else {
+              <i class="ri-robot-2-line"></i>
+            }
+            <span class="cg-channel"><i [class]="channels[a.channel].icon"></i> {{ channels[a.channel].label }}</span>
+          </a>
+
+          <div class="card-body cg-body">
+            <div class="cg-name-row">
+              <h2 class="cg-name">
+                <a [routerLink]="['/agents/detalle', a.slug]">{{ a.name }}</a>
+              </h2>
+              @if (a.priceMonthly !== null) {
+                <span class="cg-price">${{ fmt(a.priceMonthly) }}<small>/mes</small></span>
+              }
+            </div>
+
+            @if (a.lead) {
+              <p class="cg-lead">{{ a.lead }}</p>
+            }
+
+            @if (a.features.length) {
+              <ul class="cg-features">
+                @for (f of a.features.slice(0, 3); track $index) {
+                  <li><i class="ri-check-line"></i><span>{{ f }}</span></li>
+                }
+                @if (a.features.length > 3) {
+                  <li class="cg-more">+{{ a.features.length - 3 }} más</li>
+                }
+              </ul>
+            }
+
+            <div class="cg-actions">
+              <a class="btn btn-light" [routerLink]="['/agents/detalle', a.slug]"><i class="ri-eye-line me-1"></i>Ver detalles</a>
+              <button type="button" class="btn btn-primary" (click)="hire(a.slug)"><i class="ri-shopping-bag-3-line me-1"></i>Contratar</button>
+            </div>
+          </div>
+
+          <button type="button" class="cg-card-bug" (click)="openReport(a)" [attr.aria-label]="'Reportar un fallo con ' + a.name">
+            <i class="ri-bug-line"></i> ¿Algo falla? Reportar un fallo
+          </button>
+        </article>
+      }
+    </div>
+  }
+}
+
+<!-- Formulario de reporte -->
+@if (reportOpen()) {
+  <div class="cg-modal-backdrop" (click)="closeReport()"></div>
+  <div class="cg-modal" role="dialog" aria-modal="true" aria-labelledby="cgReportTitle">
+    <div class="cg-modal-head">
+      <span class="cg-modal-icon"><i class="ri-bug-line"></i></span>
+      <div class="min-w-0">
+        <h5 class="mb-0 fw-semibold" id="cgReportTitle">Reportar un fallo</h5>
+        <p class="mb-0 fs-12 text-muted">Lo recibe el equipo de Kaica y te respondemos a tu correo.</p>
+      </div>
+      <button type="button" class="btn-close ms-auto" aria-label="Cerrar" (click)="closeReport()" [disabled]="reportStatus() === 'sending'"></button>
+    </div>
+
+    <div class="cg-modal-body">
+      @if (reportStatus() === 'sent') {
+        <div class="text-center py-3">
+          <span class="cg-sent-icon"><i class="ri-checkbox-circle-line"></i></span>
+          <h5 class="mt-3 mb-1 fw-semibold">¡Reporte enviado!</h5>
+          <p class="text-muted mb-4">
+            Gracias por avisarnos. Revisaremos lo que pasó con
+            <strong>{{ reportAgentName() || 'el agente' }}</strong> lo antes posible.
+          </p>
+          <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <button type="button" class="btn btn-outline-primary" (click)="newReport()">Enviar otro reporte</button>
+            <button type="button" class="btn btn-primary" (click)="closeReport()">Cerrar</button>
+          </div>
+        </div>
+      } @else {
+        <form [formGroup]="formReport" (ngSubmit)="submitReport()" novalidate>
+          <div class="mb-3">
+            <label for="cgService" class="form-label">¿Con qué agente? <span class="text-danger">*</span></label>
+            <select id="cgService" class="form-select" formControlName="service_id" [class.is-invalid]="invalid('service_id')">
+              <option [ngValue]="null" disabled>Elige un agente</option>
+              @for (a of agents(); track a.id) {
+                <option [ngValue]="a.id">{{ a.name }}</option>
+              }
+            </select>
+            <div class="invalid-feedback">Elige el agente con el que tuviste el problema.</div>
+          </div>
+          <div class="mb-3">
+            <label for="cgIssue" class="form-label">¿Qué pasó? <span class="text-danger">*</span></label>
+            <textarea id="cgIssue" class="form-control" rows="4" maxlength="5000"
+              placeholder="Ej.: El agente no responde cuando el cliente pregunta por precios."
+              formControlName="issueDescription" [class.is-invalid]="invalid('issueDescription')"></textarea>
+            <div class="invalid-feedback">Cuéntanos qué fallo encontraste.</div>
+          </div>
+          <div class="mb-3">
+            <label for="cgSteps" class="form-label">¿Cómo podemos verlo? <span class="text-muted fw-normal">(opcional)</span></label>
+            <textarea id="cgSteps" class="form-control" rows="3" maxlength="5000"
+              placeholder="Pasos que seguiste antes del error."
+              formControlName="stepsToReproduce"></textarea>
+          </div>
+          <div class="cg-modal-actions">
+            <button type="button" class="btn btn-light" (click)="closeReport()" [disabled]="reportStatus() === 'sending'">Cancelar</button>
+            <button type="submit" class="btn btn-danger" [disabled]="reportStatus() === 'sending'">
+              @if (reportStatus() === 'sending') {
+                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Enviando...
+              } @else {
+                <i class="ri-send-plane-line me-1"></i>Enviar reporte
+              }
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
 }

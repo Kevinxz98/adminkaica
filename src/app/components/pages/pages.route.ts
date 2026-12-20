@@ -64,6 +64,8 @@ export const admin: Routes = [
       path: 'profile-settings',
       loadComponent: () =>
         import('./profile-settings/profile-settings').then((m) => m.ProfileSettings),
+      // Avisa si se sale con cambios sin guardar.
+      canDeactivate: [(c: { canLeave?: () => boolean }) => c?.canLeave?.() ?? true],
     },
     {
       path: 'testimonials',

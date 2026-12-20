@@ -1,508 +1,505 @@
-import { Component, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  OnDestroy,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import { map, startWith } from 'rxjs';
 import { SharedModule } from '../../../shared/shared.module';
 import { UserService } from '../../../shared/services/user-service.service';
-import { Router } from '@angular/router';
-import {
-  FormBuilder,
-  FormGroup,
-  Validators,
-  FormControl,
-} from '@angular/forms';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { ChangeDetectorRef } from '@angular/core';
-import { SpkEditProfileSkeleton } from '../../../@spk/reusable-pages/spk-edit-profile-skeleton/spk-edit-profile-skeleton';
-import { ToastrModule, ToastrService } from 'ngx-toastr';
-import { SpkNotificationsSkeleton } from '../../../@spk/reusable-pages/spk-notifications-skeleton/spk-notifications-skeleton';
 import { UserStateService } from '../../../shared/services/user-state.service';
-
 import { BACKEND_URL } from '../../../shared/api-url';
-interface Languageoptions {
+
+type NotifKey = 'in_app_notifications' | 'email_notifications' | 'push_notifications' | 'sms_notifications';
+
+interface Option {
   value: string;
   label: string;
 }
+
+/** Lo mismo que acepta el backend (UserController@update). */
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const IMAGE_MAX = 2 * 1024 * 1024;
+
+const LANGUAGES: Option[] = [
+  { value: 'es', label: 'Español' },
+  { value: 'en', label: 'English' },
+  { value: 'pt', label: 'Português' },
+];
+
+/** Valores viejos que guardaba la versión anterior de esta página. */
+const LEGACY_LANGUAGES: Record<string, string> = {
+  'español': 'es',
+  'espanol': 'es',
+  'us english': 'en',
+  'english': 'en',
+};
+
+const TIMEZONES: { group: string; items: Option[] }[] = [
+  {
+    group: 'Latinoamérica',
+    items: [
+      { value: 'America/Bogota', label: 'Bogotá, Lima, Quito (GMT-5)' },
+      { value: 'America/Mexico_City', label: 'Ciudad de México (GMT-6)' },
+      { value: 'America/Guatemala', label: 'Centroamérica (GMT-6)' },
+      { value: 'America/Panama', label: 'Panamá (GMT-5)' },
+      { value: 'America/Caracas', label: 'Caracas (GMT-4)' },
+      { value: 'America/Santo_Domingo', label: 'Santo Domingo, San Juan (GMT-4)' },
+      { value: 'America/La_Paz', label: 'La Paz (GMT-4)' },
+      { value: 'America/Santiago', label: 'Santiago de Chile (GMT-4/-3)' },
+      { value: 'America/Asuncion', label: 'Asunción (GMT-4/-3)' },
+      { value: 'America/Argentina/Buenos_Aires', label: 'Buenos Aires (GMT-3)' },
+      { value: 'America/Montevideo', label: 'Montevideo (GMT-3)' },
+      { value: 'America/Sao_Paulo', label: 'São Paulo, Brasilia (GMT-3)' },
+    ],
+  },
+  {
+    group: 'Norteamérica',
+    items: [
+      { value: 'America/New_York', label: 'Nueva York, Miami (GMT-5/-4)' },
+      { value: 'America/Chicago', label: 'Chicago, Houston (GMT-6/-5)' },
+      { value: 'America/Denver', label: 'Denver (GMT-7/-6)' },
+      { value: 'America/Los_Angeles', label: 'Los Ángeles (GMT-8/-7)' },
+    ],
+  },
+  {
+    group: 'Europa y otros',
+    items: [
+      { value: 'Europe/Madrid', label: 'Madrid (GMT+1/+2)' },
+      { value: 'Europe/London', label: 'Londres, Lisboa (GMT+0/+1)' },
+      { value: 'UTC', label: 'UTC (hora universal)' },
+    ],
+  },
+];
+
+const NOTIFICATIONS: { key: NotifKey; label: string; hint: string; icon: string }[] = [
+  { key: 'email_notifications', label: 'Correo electrónico', hint: 'Avisos importantes y resúmenes en tu correo.', icon: 'ri-mail-line' },
+  { key: 'in_app_notifications', label: 'Dentro del panel', hint: 'Alertas en la campana de Kaica.', icon: 'ri-notification-3-line' },
+  { key: 'push_notifications', label: 'Notificaciones push', hint: 'Avisos en tu navegador o celular.', icon: 'ri-smartphone-line' },
+  { key: 'sms_notifications', label: 'Mensajes SMS', hint: 'Solo para avisos urgentes.', icon: 'ri-message-2-line' },
+];
+
+function matchPasswords(group: AbstractControl): ValidationErrors | null {
+  const a = group.get('new_password')?.value;
+  const b = group.get('new_password_confirmation')?.value;
+  return a && b && a !== b ? { mismatch: true } : null;
+}
+
+/** El backend puede mandar true/1/"1": todo lo demás cuenta como apagado. */
+function flag(v: unknown): boolean {
+  return v === true || v === 1 || v === '1' || v === 'true';
+}
+
 @Component({
   selector: 'app-profile-settings',
-  imports: [
-    SharedModule,
-    FormsModule,
-    ReactiveFormsModule,
-    SpkEditProfileSkeleton,
-    SpkNotificationsSkeleton,
-  ],
+  standalone: true,
+  imports: [SharedModule, RouterLink, ReactiveFormsModule],
   templateUrl: './profile-settings.html',
   styleUrl: './profile-settings.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProfileSettings implements OnInit {
-  profileForm!: FormGroup;
-  notificationForm!: FormGroup;
-  passwordForm!: FormGroup;
+export class ProfileSettings implements OnDestroy {
+  private users = inject(UserService);
+  private userState = inject(UserStateService);
+  private toastr = inject(ToastrService);
+  private fb = inject(FormBuilder);
 
-  selectedFile: File | null = null;
-  previewImage: string | ArrayBuffer | null = null;
-  loading = false;
-  saving = false;
-  userData: any;
-  profileData: any;
-  profile_image = '';
-  imageLoading = false;
+  readonly languages = LANGUAGES;
+  readonly timezoneGroups = TIMEZONES;
+  readonly notificationItems = NOTIFICATIONS;
+  readonly bioMax = 500;
 
-  constructor(
-    private userService: UserService,
-    private router: Router,
-    private fb: FormBuilder,
-    private cdr: ChangeDetectorRef,
-    private toastr: ToastrService,
-    private userStateService: UserStateService
-  ) {
-    this.profileForm = this.fb.group({
-      name: ['', [Validators.required, Validators.minLength(2)]],
-      email: ['', [Validators.required, Validators.email]],
-      phone_number: [''],
-      age: [null, [Validators.min(1), Validators.max(150)]],
-      bio: ['', [Validators.maxLength(500)]],
-      language: ['es'],
-      timezone: ['UTC'],
-    });
-    this.notificationForm = this.fb.group({
-      require_password_for_changes: [false],
-      in_app_notifications: [false],
-      email_notifications: [false],
-      push_notifications: [false],
-      sms_notifications: [false],
-    });
+  loading = signal(true);
+  loadError = signal(false);
+  email = signal('');
+  emailVerified = signal(false);
 
-    this.passwordForm = this.fb.group(
-      {
-        current_password: ['', [Validators.required]],
-        new_password: ['', [Validators.required, Validators.minLength(8)]],
-        new_password_confirmation: ['', [Validators.required]],
-      },
-      { validators: this.passwordMatchValidator }
-    );
+  // ==================== Datos personales ====================
+  form = this.fb.group({
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(255)]],
+    phone_number: ['', [Validators.maxLength(20), Validators.pattern(/^[+\d\s()-]*$/)]],
+    age: [null as number | null, [Validators.min(1), Validators.max(120)]],
+    bio: ['', Validators.maxLength(500)],
+    language: ['es'],
+    timezone: [''],
+  });
+
+  saving = signal(false);
+  private saved = signal('');
+  private formValue = toSignal(
+    this.form.valueChanges.pipe(
+      startWith(null),
+      map(() => this.form.getRawValue())
+    ),
+    { requireSync: true }
+  );
+
+  dirty = computed(() => !this.loading() && this.snapshot(this.formValue()) !== this.saved());
+  bioLength = computed(() => (this.formValue().bio ?? '').length);
+
+  /** Si la zona guardada no está en la lista, la mostramos igual para no perderla. */
+  extraTimezone = signal<string | null>(null);
+  /** Idioma viejo que no sabemos traducir: se muestra tal cual. */
+  extraLanguage = signal<string | null>(null);
+
+  // ==================== Foto ====================
+  avatar = signal<string | null>(null);
+  uploading = signal(false);
+  removing = signal(false);
+  confirmRemove = signal(false);
+  dragging = signal(false);
+
+  // ==================== Notificaciones ====================
+  notifications = signal<Record<NotifKey, boolean>>({
+    in_app_notifications: false,
+    email_notifications: false,
+    push_notifications: false,
+    sms_notifications: false,
+  });
+  savingNotif = signal<NotifKey | null>(null);
+  activeChannels = computed(() => Object.values(this.notifications()).filter(Boolean).length);
+
+  // ==================== Contraseña ====================
+  passwordSaving = signal(false);
+  showPasswords = signal(false);
+  passwordForm = this.fb.group(
+    {
+      current_password: ['', Validators.required],
+      new_password: ['', [Validators.required, Validators.minLength(8)]],
+      new_password_confirmation: ['', Validators.required],
+    },
+    { validators: matchPasswords }
+  );
+
+  constructor() {
+    this.load();
   }
 
-  ngOnInit() {
-    this.loadProfileData();
-  }
-
-  loadProfileData() {
-    this.loading = true;
-    this.userService.getProfile().subscribe({
-      next: (user) => {
-        if (user.success) {
-          this.userData = user.data.user;
-          this.profileData = user.data.profile;
-          this.profile_image = this.profileData.profile_image
-            ? `${BACKEND_URL}/storage/${this.profileData.profile_image}`
-            : 'assets/images/faces/9.jpg';
-          this.populateForm();
+  load(): void {
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.users.getProfile().subscribe({
+      next: (res: any) => {
+        const user = res?.data?.user;
+        if (!res?.success || !user) {
+          this.fail();
+          return;
         }
-        this.loading = false;
-        this.cdr.detectChanges();
+        const p = res.data.profile ?? {};
+        this.email.set(user.email ?? '');
+        this.emailVerified.set(!!user.email_verified_at);
+        this.avatar.set(p.profile_image ? `${BACKEND_URL}/storage/${p.profile_image}` : null);
+        this.notifications.set({
+          in_app_notifications: flag(p.in_app_notifications),
+          email_notifications: flag(p.email_notifications),
+          push_notifications: flag(p.push_notifications),
+          sms_notifications: flag(p.sms_notifications),
+        });
+
+        const language = this.normalizeLanguage(p.language);
+        const timezone = (p.timezone ?? '').trim();
+        this.extraTimezone.set(timezone && !this.knownTimezone(timezone) ? timezone : null);
+
+        const age = p.age != null && p.age !== '' ? Number(p.age) : null;
+        this.form.reset({
+          name: user.name ?? '',
+          phone_number: p.phone_number ?? '',
+          age: age !== null && !isNaN(age) ? age : null,
+          bio: p.bio ?? '',
+          language,
+          timezone,
+        });
+        this.saved.set(this.snapshot(this.form.getRawValue()));
+        this.loading.set(false);
+      },
+      error: () => this.fail(),
+    });
+  }
+
+  private fail(): void {
+    this.loadError.set(true);
+    this.loading.set(false);
+  }
+
+  private normalizeLanguage(raw: unknown): string {
+    const value = String(raw ?? '').trim();
+    if (!value) return 'es';
+    if (LANGUAGES.some((l) => l.value === value.toLowerCase())) return value.toLowerCase();
+    const legacy = LEGACY_LANGUAGES[value.toLowerCase()];
+    if (legacy) return legacy;
+    this.extraLanguage.set(value);
+    return value;
+  }
+
+  private knownTimezone(tz: string): boolean {
+    return TIMEZONES.some((g) => g.items.some((i) => i.value === tz));
+  }
+
+  private snapshot(v: ReturnType<typeof this.form.getRawValue>): string {
+    return JSON.stringify({
+      name: (v.name ?? '').trim(),
+      phone_number: (v.phone_number ?? '').trim(),
+      age: v.age === null || (v.age as unknown) === '' ? null : Number(v.age),
+      bio: (v.bio ?? '').trim(),
+      language: v.language ?? '',
+      timezone: v.timezone ?? '',
+    });
+  }
+
+  /** Zona horaria del navegador. */
+  deviceTimezone(): string {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch {
+      return '';
+    }
+  }
+
+  useDeviceTimezone(): void {
+    const tz = this.deviceTimezone();
+    if (!tz) return;
+    if (!this.knownTimezone(tz)) this.extraTimezone.set(tz);
+    this.form.patchValue({ timezone: tz });
+    this.form.get('timezone')?.markAsDirty();
+  }
+
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const c = this.form.get(name);
+    return !!c && c.invalid && (c.touched || c.dirty);
+  }
+
+  initial(): string {
+    const name = this.formValue().name || this.email();
+    return (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
+  }
+
+  discard(): void {
+    const v = JSON.parse(this.saved());
+    this.form.reset(v);
+  }
+
+  save(): void {
+    if (this.saving()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.toastr.warning('Revisa los campos marcados en rojo.', 'Kaica', { timeOut: 3500 });
+      return;
+    }
+    const v = JSON.parse(this.snapshot(this.form.getRawValue()));
+    const data = new FormData();
+    // Un texto vacío llega como null al backend, así se pueden borrar los campos.
+    data.append('name', v.name);
+    data.append('phone_number', v.phone_number);
+    data.append('age', v.age === null ? '' : String(v.age));
+    data.append('bio', v.bio);
+    data.append('language', v.language);
+    data.append('timezone', v.timezone);
+
+    this.saving.set(true);
+    this.users.updateProfile(data).subscribe({
+      next: (res: any) => {
+        this.saving.set(false);
+        this.form.reset(v);
+        this.saved.set(this.snapshot(this.form.getRawValue()));
+        if (res?.user?.profile) this.userState.updateUserProfile(res.user.profile);
+        this.toastr.success('Guardamos tus cambios.', 'Kaica', { timeOut: 3000 });
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.toastr.error(this.errorMessage(err, 'No pudimos guardar tus cambios. Intenta de nuevo.'), 'Kaica', { timeOut: 4500 });
       },
     });
   }
 
-  private populateForm(): void {
-    this.profileForm.patchValue({
-      name: this.userData.name,
-      email: this.userData.email,
-      phone_number: this.profileData.phone_number || '',
-      age: this.profileData.age || null,
-      bio: this.profileData.bio || '',
-      language: this.profileData.language || 'es',
-      timezone: this.profileData.timezone || 'UTC',
-      is_two_factor_enabled: this.profileData.is_two_factor_enabled || false,
-    });
-
-    this.notificationForm.patchValue({
-      require_password_for_changes:
-        this.profileData.require_password_for_changes ?? false,
-      in_app_notifications: this.profileData.in_app_notifications ?? false,
-      email_notifications: this.profileData.email_notifications ?? false,
-      push_notifications: this.profileData.push_notifications ?? false,
-      sms_notifications: this.profileData.sms_notifications ?? false,
-    });
-
-    this.cdr.detectChanges();
+  private errorMessage(err: any, fallback: string): string {
+    if (err?.status === 0) return 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+    const errors = err?.error?.errors;
+    const first = errors ? (Object.values(errors)[0] as string[] | undefined) : undefined;
+    return first?.[0] || fallback;
   }
 
-  private passwordMatchValidator(
-    form: FormGroup
-  ): { [key: string]: boolean } | null {
-    const password = form.get('new_password');
-    const confirmPassword = form.get('new_password_confirmation');
+  // ==================== Foto ====================
+  onFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // permite volver a elegir el mismo archivo
+    if (file) this.upload(file);
+  }
 
-    if (
-      password &&
-      confirmPassword &&
-      password.value !== confirmPassword.value
-    ) {
-      confirmPassword.setErrors({ mismatch: true });
-      return { mismatch: true };
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (!this.uploading()) this.dragging.set(true);
+  }
+
+  onDragLeave(): void {
+    this.dragging.set(false);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file && !this.uploading()) this.upload(file);
+  }
+
+  private upload(file: File): void {
+    if (!IMAGE_TYPES.includes(file.type)) {
+      this.toastr.warning('Usa una imagen JPG, PNG o WEBP.', 'Kaica', { timeOut: 3500 });
+      return;
     }
-    return null;
+    if (file.size > IMAGE_MAX) {
+      this.toastr.warning('La imagen pesa más de 2 MB. Prueba con una más liviana.', 'Kaica', { timeOut: 3500 });
+      return;
+    }
+
+    const previous = this.avatar();
+    const preview = URL.createObjectURL(file);
+    this.avatar.set(preview);
+    this.confirmRemove.set(false);
+    this.uploading.set(true);
+
+    const data = new FormData();
+    data.append('profile_image', file);
+    this.users.updateProfile(data).subscribe({
+      next: (res: any) => {
+        this.uploading.set(false);
+        URL.revokeObjectURL(preview);
+        const path = res?.user?.profile?.profile_image;
+        const url = path ? `${BACKEND_URL}/storage/${path}` : null;
+        this.avatar.set(url);
+        this.userState.updateProfileImage(url);
+        if (res?.user?.profile) this.userState.updateUserProfile(res.user.profile);
+        this.toastr.success('Actualizamos tu foto.', 'Kaica', { timeOut: 3000 });
+      },
+      error: (err) => {
+        this.uploading.set(false);
+        URL.revokeObjectURL(preview);
+        this.avatar.set(previous);
+        this.toastr.error(this.errorMessage(err, 'No pudimos subir tu foto. Intenta de nuevo.'), 'Kaica', { timeOut: 4500 });
+      },
+    });
   }
 
-  changePassword(): void {
+  removePhoto(): void {
+    if (this.removing()) return;
+    this.removing.set(true);
+    this.users.deleteProfileImage().subscribe({
+      next: () => this.photoRemoved(),
+      error: (err) => {
+        // 404: ya no había foto guardada, el resultado es el mismo.
+        if (err?.status === 404) {
+          this.photoRemoved();
+          return;
+        }
+        this.removing.set(false);
+        this.toastr.error(this.errorMessage(err, 'No pudimos quitar tu foto. Intenta de nuevo.'), 'Kaica', { timeOut: 4500 });
+      },
+    });
+  }
+
+  private photoRemoved(): void {
+    this.removing.set(false);
+    this.confirmRemove.set(false);
+    this.avatar.set(null);
+    this.userState.clearProfileImage();
+    this.toastr.success('Quitamos tu foto.', 'Kaica', { timeOut: 3000 });
+  }
+
+  onAvatarError(): void {
+    if (!this.uploading()) this.avatar.set(null);
+  }
+
+  // ==================== Notificaciones ====================
+  /** Guarda al instante; si falla, vuelve al valor anterior. */
+  toggleNotification(key: NotifKey, input?: HTMLInputElement): void {
+    if (this.savingNotif()) return;
+    const next = !this.notifications()[key];
+    this.setNotif(key, next);
+    this.savingNotif.set(key);
+
+    const data = new FormData();
+    data.append(key, next ? '1' : '0');
+    this.users.updateNotification(data).subscribe({
+      next: () => {
+        this.savingNotif.set(null);
+        const label = NOTIFICATIONS.find((n) => n.key === key)?.label ?? 'Notificación';
+        this.toastr.success(`${label}: ${next ? 'activadas' : 'desactivadas'}.`, 'Kaica', { timeOut: 2500 });
+      },
+      error: () => {
+        this.setNotif(key, !next);
+        // El valor enlazado no cambió entre ciclos, así que devolvemos el interruptor a mano.
+        if (input) input.checked = !next;
+        this.savingNotif.set(null);
+        this.toastr.error('No pudimos guardar el cambio. Intenta de nuevo.', 'Kaica', { timeOut: 4000 });
+      },
+    });
+  }
+
+  private setNotif(key: NotifKey, value: boolean): void {
+    this.notifications.update((n) => ({ ...n, [key]: value }));
+  }
+
+  // ==================== Contraseña ====================
+  passwordInvalid(name: 'current_password' | 'new_password' | 'new_password_confirmation'): boolean {
+    const c = this.passwordForm.get(name);
+    const mismatch = name === 'new_password_confirmation' && this.passwordForm.hasError('mismatch');
+    return !!c && c.touched && (c.invalid || mismatch);
+  }
+
+  savePassword(): void {
+    if (this.passwordSaving()) return;
     if (this.passwordForm.invalid) {
-      this.markFormGroupTouched(this.passwordForm);
+      this.passwordForm.markAllAsTouched();
       return;
     }
+    const v = this.passwordForm.getRawValue();
+    const data = new FormData();
+    data.append('current_password', v.current_password ?? '');
+    data.append('password', v.new_password ?? '');
+    data.append('password_confirmation', v.new_password_confirmation ?? '');
 
-    const formData = new FormData();
-    formData.append('password', this.passwordForm.value.new_password);
-    formData.append(
-      'password_confirmation',
-      this.passwordForm.value.new_password_confirmation
-    );
-
-    formData.append(
-      'current_password',
-      this.passwordForm.value.current_password
-    );
-
-    this.userService.changePassword(formData).subscribe({
+    this.passwordSaving.set(true);
+    this.users.changePassword(data).subscribe({
       next: () => {
-        this.toastr.success('Contraseña Actualizada', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-        this.passwordForm.reset();
+        this.passwordSaving.set(false);
+        this.passwordForm.reset({ current_password: '', new_password: '', new_password_confirmation: '' });
+        this.showPasswords.set(false);
+        this.toastr.success('Actualizamos tu contraseña.', 'Kaica', { timeOut: 3500 });
       },
-      error: (error) => {
-        this.toastr.warning('Error cambiando contraseña', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-      },
-    });
-  }
-
-  saveProfile() {
-    if (this.profileForm.invalid) {
-      this.markFormGroupTouched(this.profileForm);
-      return;
-    }
-
-    this.saving = true;
-    const formData = new FormData();
-
-    Object.keys(this.profileForm.value).forEach((key) => {
-      const value = this.profileForm.get(key)?.value;
-      if (value !== null && value !== undefined) {
-        formData.append(key, value);
-      }
-    });
-
-    if (this.selectedFile) {
-      formData.append('profile_image', this.selectedFile);
-    }
-
-    this.userService.updateProfile(formData).subscribe({
-      next: (response) => {
-        console.log(response);
-        if (response.success) {
-          // Actualizar datos locales
-          this.profileData = response.data;
-
-          if (response.user.profile?.profile_image) {
-            const fullImageUrl = `${BACKEND_URL}/storage/${response.user.profile.profile_image}`;
-            this.userStateService.updateProfileImage(fullImageUrl);
-
-            // También actualizar el preview local
-            this.previewImage = fullImageUrl;
-          } else {
-            // Si no hay imagen, limpiar
-            this.userStateService.clearProfileImage();
-            this.previewImage = null;
-          }
-
-          this.userStateService.updateUserProfile(response.data);
-
-          this.selectedFile = null; // Limpiar archivo seleccionado después de guardar
-          this.toastr.success('Perfil actualizado correctamente', 'Kaica', {
-            timeOut: 3000,
-            positionClass: 'toast-top-right',
-          });
+      error: (err) => {
+        this.passwordSaving.set(false);
+        if (err?.error?.errors?.current_password) {
+          this.passwordForm.get('current_password')?.setErrors({ wrong: true });
+          this.toastr.error('La contraseña actual no es correcta.', 'Kaica', { timeOut: 4000 });
+        } else {
+          this.toastr.error(this.errorMessage(err, 'No pudimos cambiar tu contraseña. Intenta de nuevo.'), 'Kaica', { timeOut: 4000 });
         }
-        this.saving = false;
-        this.cdr.detectChanges();
-      },
-      error: (error) => {
-        this.saving = false;
-        this.toastr.warning('Error actualizando perfil', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
       },
     });
   }
 
-  onFileSelected(event: any): void {
-    const file = event.target.files[0];
-    if (file) {
-      // Validar tamaño (2MB máximo)
-      if (file.size > 2 * 1024 * 1024) {
-        this.toastr.warning('El archivo no debe superar los 2MB', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-        return;
-      }
-
-      // Validar tipo
-      const validTypes = ['image/jpeg', 'image/png', 'image/gif'];
-      if (!validTypes.includes(file.type)) {
-        this.toastr.warning(
-          'Solo se permiten imágenes JPEG, PNG o GIF',
-          'Kaica',
-          {
-            timeOut: 3000,
-            positionClass: 'toast-top-right',
-          }
-        );
-        return;
-      }
-
-      this.selectedFile = file;
-      this.imageLoading = true;
-
-      // Crear preview
-      const reader = new FileReader();
-      reader.onload = () => {
-        this.previewImage = reader.result;
-        this.imageLoading = false;
-        this.cdr.detectChanges();
-      };
-
-      reader.onerror = () => {
-        this.imageLoading = false;
-        this.toastr.error('Error cargando la imagen', 'Kaica');
-      };
-      reader.readAsDataURL(file);
-    }
+  // ==================== Salir sin guardar ====================
+  /** Lo usa el guard de la ruta antes de navegar a otra página. */
+  canLeave(): boolean {
+    // Si la sesión se cerró (por inactividad o al salir), no preguntamos.
+    if (!localStorage.getItem('auth_token')) return true;
+    return !this.dirty() || window.confirm('Tienes cambios sin guardar. ¿Quieres salir y perderlos?');
   }
 
-  deleteProfileImage(): void {
-    this.userService.deleteProfileImage().subscribe({
-      next: (response) => {
-        if (response.success) {
-          // Actualizar el estado global
-          this.userStateService.clearProfileImage();
-
-          // Actualizar localmente
-          this.previewImage = null;
-          this.selectedFile = null;
-
-          this.profile_image = 'assets/images/faces/9.jpg'; // fallback default
-          this.toastr.success('Imagen eliminada correctamente', 'Kaica', {
-            timeOut: 3000,
-            positionClass: 'toast-top-right',
-          });
-        }
-
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.toastr.error('Error al eliminar la imagen', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-        this.cdr.detectChanges();
-      },
-    });
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) event.preventDefault();
   }
 
-  saveNotifications(): void {
-    const formData = new FormData();
-
-    Object.keys(this.notificationForm.value).forEach((key) => {
-      const value = this.notificationForm.get(key)?.value;
-
-      if (value !== null && value !== undefined) {
-        formData.append(key, value ? '1' : '0');
-      }
-    });
-
-    this.userService.updateNotification(formData).subscribe({
-      next: () => {
-        this.toastr.success('Notificaciones actualizadas', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-      },
-      error: () => {
-        this.toastr.error('Error al actualizar notificaciones', 'Kaica', {
-          timeOut: 3000,
-          positionClass: 'toast-top-right',
-        });
-      },
-    });
+  ngOnDestroy(): void {
+    const a = this.avatar();
+    if (a?.startsWith('blob:')) URL.revokeObjectURL(a);
   }
-
-  private markFormGroupTouched(formGroup: FormGroup): void {
-    Object.values(formGroup.controls).forEach((control) => {
-      control.markAsTouched();
-
-      if (control instanceof FormGroup) {
-        this.markFormGroupTouched(control);
-      }
-    });
-  }
-
-  back() {
-    this.router.navigate(['/pages/profile']);
-  }
-
-  languages: Languageoptions[] = [
-    { value: 'Español', label: 'Español' },
-    { value: 'Us English', label: 'Us English' },
-    { value: 'Arabic', label: 'Arabic' },
-    { value: 'korein', label: 'korein' },
-  ];
-
-  timezones: Languageoptions[] = [
-    { value: 'Pacific/Midway', label: '(GMT-11:00) Midway Island, Samoa' },
-    { value: 'America/Adak', label: '(GMT-10:00) Hawaii-Aleutian' },
-    { value: 'Etc/GMT+10', label: '(GMT-10:00) Hawaii' },
-    { value: 'Pacific/Marquesas', label: '(GMT-09:30) Marquesas Islands' },
-    { value: 'Pacific/Gambier', label: '(GMT-09:00) Gambier Islands' },
-    { value: 'America/Anchorage', label: '(GMT-09:00) Alaska' },
-    {
-      value: 'America/Ensenada',
-      label: '(GMT-08:00) Tijuana, Baja California',
-    },
-    { value: 'Etc/GMT+8', label: '(GMT-08:00) Pitcairn Islands' },
-    {
-      value: 'America/Los_Angeles',
-      label: '(GMT-08:00) Pacific Time (US & Canada)',
-    },
-    {
-      value: 'America/Denver',
-      label: '(GMT-07:00) Mountain Time (US & Canada)',
-    },
-    {
-      value: 'America/Chihuahua',
-      label: '(GMT-07:00) Chihuahua, La Paz, Mazatlan',
-    },
-    { value: 'America/Dawson_Creek', label: '(GMT-07:00) Arizona' },
-    {
-      value: 'America/Belize',
-      label: '(GMT-06:00) Saskatchewan, Central America',
-    },
-    {
-      value: 'America/Cancun',
-      label: '(GMT-06:00) Guadalajara, Mexico City, Monterrey',
-    },
-    { value: 'Chile/EasterIsland', label: '(GMT-06:00) Easter Island' },
-    {
-      value: 'America/Chicago',
-      label: '(GMT-06:00) Central Time (US & Canada)',
-    },
-    {
-      value: 'America/New_York',
-      label: '(GMT-05:00) Eastern Time (US & Canada)',
-    },
-    { value: 'America/Havana', label: '(GMT-05:00) Cuba' },
-    {
-      value: 'America/Bogota',
-      label: '(GMT-05:00) Bogota, Lima, Quito, Rio Branco',
-    },
-    { value: 'America/Caracas', label: '(GMT-04:30) Caracas' },
-    { value: 'America/Santiago', label: '(GMT-04:00) Santiago' },
-    { value: 'America/La_Paz', label: '(GMT-04:00) La Paz' },
-    { value: 'Atlantic/Stanley', label: '(GMT-04:00) Faukland Islands' },
-    { value: 'America/Campo_Grande', label: '(GMT-04:00) Brazil' },
-    {
-      value: 'America/Goose_Bay',
-      label: '(GMT-04:00) Atlantic Time (Goose Bay)',
-    },
-    { value: 'America/Glace_Bay', label: '(GMT-04:00) Atlantic Time (Canada)' },
-    { value: 'America/St_Johns', label: '(GMT-03:30) Newfoundland' },
-    { value: 'America/Araguaina', label: '(GMT-03:00) UTC-3' },
-    { value: 'America/Montevideo', label: '(GMT-03:00) Montevideo' },
-    { value: 'America/Miquelon', label: '(GMT-03:00) Miquelon, St. Pierre' },
-    { value: 'America/Godthab', label: '(GMT-03:00) Greenland' },
-    {
-      value: 'America/Argentina/Buenos_Aires',
-      label: '(GMT-03:00) Buenos Aires',
-    },
-    { value: 'America/Sao_Paulo', label: '(GMT-03:00) Brasilia' },
-    { value: 'America/Noronha', label: '(GMT-02:00) Mid-Atlantic' },
-    { value: 'Atlantic/Cape_Verde', label: '(GMT-01:00) Cape Verde Is.' },
-    { value: 'Atlantic/Azores', label: '(GMT-01:00) Azores' },
-    { value: 'Europe/Belfast', label: '(GMT) Greenwich Mean Time : Belfast' },
-    { value: 'Europe/Dublin', label: '(GMT) Greenwich Mean Time : Dublin' },
-    { value: 'Europe/Lisbon', label: '(GMT) Greenwich Mean Time : Lisbon' },
-    { value: 'Europe/London', label: '(GMT) Greenwich Mean Time : London' },
-    { value: 'Africa/Abidjan', label: '(GMT) Monrovia, Reykjavik' },
-    {
-      value: 'Europe/Amsterdam',
-      label: '(GMT+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna',
-    },
-    {
-      value: 'Europe/Belgrade',
-      label: '(GMT+01:00) Belgrade, Bratislava, Budapest, Ljubljana, Prague',
-    },
-    {
-      value: 'Europe/Brussels',
-      label: '(GMT+01:00) Brussels, Copenhagen, Madrid, Paris',
-    },
-    { value: 'Africa/Algiers', label: '(GMT+01:00) West Central Africa' },
-    { value: 'Africa/Windhoek', label: '(GMT+01:00) Windhoek' },
-    { value: 'Asia/Beirut', label: '(GMT+02:00) Beirut' },
-    { value: 'Africa/Cairo', label: '(GMT+02:00) Cairo' },
-    { value: 'Asia/Gaza', label: '(GMT+02:00) Gaza' },
-    { value: 'Africa/Blantyre', label: '(GMT+02:00) Harare, Pretoria' },
-    { value: 'Asia/Jerusalem', label: '(GMT+02:00) Jerusalem' },
-    { value: 'Europe/Minsk', label: '(GMT+02:00) Minsk' },
-    { value: 'Asia/Damascus', label: '(GMT+02:00) Syria' },
-    {
-      value: 'Europe/Moscow',
-      label: '(GMT+03:00) Moscow, St. Petersburg, Volgograd',
-    },
-    { value: 'Africa/Addis_Ababa', label: '(GMT+03:00) Nairobi' },
-    { value: 'Asia/Tehran', label: '(GMT+03:30) Tehran' },
-    { value: 'Asia/Dubai', label: '(GMT+04:00) Abu Dhabi, Muscat' },
-    { value: 'Asia/Yerevan', label: '(GMT+04:00) Yerevan' },
-    { value: 'Asia/Kabul', label: '(GMT+04:30) Kabul' },
-    { value: 'Asia/Yekaterinburg', label: '(GMT+05:00) Ekaterinburg' },
-    { value: 'Asia/Tashkent', label: '(GMT+05:00) Tashkent' },
-    {
-      value: 'Asia/Kolkata',
-      label: '(GMT+05:30) Chennai, Kolkata, Mumbai, New Delhi',
-    },
-    { value: 'Asia/Katmandu', label: '(GMT+05:45) Kathmandu' },
-    { value: 'Asia/Dhaka', label: '(GMT+06:00) Astana, Dhaka' },
-    { value: 'Asia/Novosibirsk', label: '(GMT+06:00) Novosibirsk' },
-    { value: 'Asia/Rangoon', label: '(GMT+06:30) Yangon (Rangoon)' },
-    { value: 'Asia/Bangkok', label: '(GMT+07:00) Bangkok, Hanoi, Jakarta' },
-    { value: 'Asia/Krasnoyarsk', label: '(GMT+07:00) Krasnoyarsk' },
-    {
-      value: 'Asia/Hong_Kong',
-      label: '(GMT+08:00) Beijing, Chongqing, Hong Kong, Urumqi',
-    },
-    { value: 'Asia/Irkutsk', label: '(GMT+08:00) Irkutsk, Ulaan Bataar' },
-    { value: 'Australia/Perth', label: '(GMT+08:00) Perth' },
-    { value: 'Australia/Eucla', label: '(GMT+08:45) Eucla' },
-    { value: 'Asia/Tokyo', label: '(GMT+09:00) Osaka, Sapporo, Tokyo' },
-    { value: 'Asia/Seoul', label: '(GMT+09:00) Seoul' },
-    { value: 'Asia/Yakutsk', label: '(GMT+09:00) Yakutsk' },
-    { value: 'Australia/Adelaide', label: '(GMT+09:30) Adelaide' },
-    { value: 'Australia/Darwin', label: '(GMT+09:30) Darwin' },
-    { value: 'Australia/Brisbane', label: '(GMT+10:00) Brisbane' },
-    { value: 'Australia/Hobart', label: '(GMT+10:00) Hobart' },
-    { value: 'Asia/Vladivostok', label: '(GMT+10:00) Vladivostok' },
-    { value: 'Australia/Lord_Howe', label: '(GMT+10:30) Lord Howe Island' },
-    { value: 'Etc/GMT-11', label: '(GMT+11:00) Solomon Is., New Caledonia' },
-    { value: 'Asia/Magadan', label: '(GMT+11:00) Magadan' },
-    { value: 'Pacific/Norfolk', label: '(GMT+11:30) Norfolk Island' },
-    { value: 'Asia/Anadyr', label: '(GMT+12:00) Anadyr, Kamchatka' },
-    { value: 'Pacific/Auckland', label: '(GMT+12:00) Auckland, Wellington' },
-    { value: 'Etc/GMT-12', label: '(GMT+12:00) Fiji, Kamchatka, Marshall Is.' },
-    { value: 'Pacific/Chatham', label: '(GMT+12:45) Chatham Islands' },
-    { value: 'Pacific/Tongatapu', label: "(GMT+13:00) Nuku'alofa" },
-    { value: 'Pacific/Kiritimati', label: '(GMT+14:00) Kiritimati' },
-  ];
 }

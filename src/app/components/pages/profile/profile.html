@@ -1,298 +1,269 @@
-<app-breadcrumb
-  title="Pages"
-  [subtitle]="false"
-  active_item="Profile"
-></app-breadcrumb>
-<!-- Start:: row-1 -->
- @if(!this.isLoading){
-  <div class="row justify-content-center">
-  <div class="col-xl-10">
-    <div class="row">
-      <div class="col-xl-12">
-        <div class="card custom-card profile-card">
-          <div class="profile-banner-image">
-            <img
-              src="./assets/images/media/backgrounds/fondo.jpg"
-              class="card-img-top"
-              alt="..."
-            />
+<app-breadcrumb title="Perfil" [subtitle]="false" active_item="Mi perfil"></app-breadcrumb>
+
+@if (loading()) {
+  <div class="pf-hero pf-skeleton">
+    <span class="sk sk-avatar"></span>
+    <div class="flex-fill">
+      <span class="sk sk-title"></span>
+      <span class="sk sk-line"></span>
+    </div>
+  </div>
+  <div class="row g-4">
+    <div class="col-xl-7"><div class="card custom-card pf-skeleton-card mb-0"></div></div>
+    <div class="col-xl-5"><div class="card custom-card pf-skeleton-card mb-0"></div></div>
+  </div>
+} @else if (loadError() || !profile()) {
+  <div class="card custom-card">
+    <div class="card-body pf-empty">
+      <span class="pf-empty-icon is-danger"><i class="ri-wifi-off-line"></i></span>
+      <h6 class="fw-semibold mb-1">No pudimos cargar tu perfil</h6>
+      <p class="text-muted fs-13 mb-3">Revisa tu conexión e inténtalo de nuevo.</p>
+      <button type="button" class="btn btn-sm btn-primary" (click)="load()"><i class="ri-refresh-line me-1"></i>Reintentar</button>
+    </div>
+  </div>
+} @else {
+  @let p = profile()!;
+
+  <!-- ================= Encabezado ================= -->
+  <section class="pf-hero">
+    <span class="pf-avatar">
+      @if (p.avatar) {
+        <img [src]="p.avatar" [alt]="p.name" (error)="onAvatarError()" />
+      } @else {
+        {{ initial(p.name) }}
+      }
+      <span class="pf-avatar-dot" [class.is-off]="!p.active" [attr.title]="p.active ? 'Cuenta activa' : 'Cuenta inactiva'"></span>
+    </span>
+
+    <div class="pf-hero-info">
+      <h1 class="pf-name">{{ p.name }}</h1>
+      <p class="pf-email">{{ p.email }}</p>
+      <div class="pf-chips">
+        <span class="pf-chip" [class.is-success]="p.active" [class.is-danger]="!p.active">
+          <i [class]="p.active ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'"></i>{{ p.active ? 'Cuenta activa' : 'Cuenta inactiva' }}
+        </span>
+        @if (p.memberSince) {
+          <span class="pf-chip"><i class="ri-calendar-line"></i>Desde {{ memberSince(p.memberSince) }}</span>
+        }
+        @if (p.language) {
+          <span class="pf-chip"><i class="ri-translate-2"></i>{{ languageLabel(p.language) }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="pf-hero-actions">
+      <a routerLink="/pages/profile-settings" class="btn btn-primary"><i class="ri-edit-2-line me-1"></i>Editar perfil</a>
+      <button type="button" class="btn btn-light" (click)="openPassword()"><i class="ri-lock-password-line me-1"></i>Cambiar contraseña</button>
+    </div>
+  </section>
+
+  <!-- ================= Resumen ================= -->
+  <div class="pf-stats">
+    <a class="pf-stat" routerLink="/agents/my-agents" style="--tone: var(--primary-rgb)">
+      <span class="pf-stat-icon"><i class="ri-robot-2-line"></i></span>
+      <span class="min-w-0">
+        <span class="pf-stat-label">Agentes</span>
+        <span class="pf-stat-value">
+          @if (agentsCount() === null) { — } @else { {{ agentsCount() }}<small> · {{ activeAgents() }} {{ activeAgents() === 1 ? 'activo' : 'activos' }}</small> }
+        </span>
+      </span>
+    </a>
+    <div class="pf-stat" style="--tone: var(--success-rgb)">
+      <span class="pf-stat-icon"><i class="ri-message-3-line"></i></span>
+      <span class="min-w-0">
+        <span class="pf-stat-label">Mensajes atendidos</span>
+        <span class="pf-stat-value">{{ agentsCount() === null ? '—' : fmt(totalMessages()) }}</span>
+      </span>
+    </div>
+    <div class="pf-stat" style="--tone: var(--warning-rgb)">
+      <span class="pf-stat-icon"><i class="ri-user-star-line"></i></span>
+      <span class="min-w-0 flex-fill">
+        <span class="pf-stat-label">Perfil completo</span>
+        <span class="pf-stat-value">{{ completion().pct }}%</span>
+        <span class="pf-bar"><span [style.width.%]="completion().pct"></span></span>
+      </span>
+    </div>
+  </div>
+
+  @if (completion().missing.length) {
+    <div class="pf-tip">
+      <i class="ri-lightbulb-flash-line"></i>
+      <span class="pf-tip-text">Te falta agregar {{ completion().missing.join(', ') }}. Un perfil completo nos ayuda a darte mejor soporte.</span>
+      <a routerLink="/pages/profile-settings" class="btn btn-sm btn-warning">Completar</a>
+    </div>
+  }
+
+  <div class="row g-4 mb-4">
+    <!-- ================= Información ================= -->
+    <div class="col-xl-7">
+      <div class="card custom-card h-100 mb-0">
+        <div class="card-header justify-content-between">
+          <div class="card-title">Tu información</div>
+          <a routerLink="/pages/profile-settings" class="fs-13"><i class="ri-edit-line me-1"></i>Editar</a>
+        </div>
+        <div class="card-body">
+          <div class="pf-bio" [class.is-empty]="!p.bio">
+            @if (p.bio) { {{ p.bio }} } @else {
+              Cuéntanos un poco sobre ti o tu negocio. <a routerLink="/pages/profile-settings">Agregar descripción</a>
+            }
           </div>
-          <div class="card-body p-4 pb-0 position-relative">
-            <div
-              class="d-flex align-items-end justify-content-between flex-wrap"
-            >
-              <div>
-                <span class="avatar avatar-xxl avatar-rounded bg-white online">
-                  <img
-                      [src]="profile_image ||  './assets/images/media/icons/user-icon.png'"
-                      alt="Foto de perfil"
-                    />
-                </span>
-                <div
-                  class="mt-4 mb-3 d-flex align-items-center flex-wrap gap-3 justify-content-between"
-                >
-                  <div>
-                    <h5 class="fw-semibold mb-1">{{userData.name}}</h5>
-                    <span class="d-block fw-medium text-muted mb-1"
-                      >Ususario de Kaica SaaS
-                      <i class="bi bi-patch-check-fill text-primary"></i
-                    ></span>
-                    <p class="fs-12 mb-0 fw-medium text-muted">
-                      <span
-                        ><i
-                          class="ri-phone-line me-1 d-inline-block align-middle"
-                        ></i
-                        >{{this.profileData.phone_number}}</span
-                      >
-                      @if(this.profileData.is_active){
-                        <span class="me-3 d-inline-block mx-2">
-                          <i class="bi bi-person-fill-check text-success "></i>
-                          Ususario Activo
-                        </span>
-                      }@else {
-                        <span class="me-3 d-inline-block mx-2">
-                          <i class="bi bi-person-slash text-danger "></i>
-                          Ususario Inactivo
-                        </span>
-                      }
-                      
-                      
-                    </p>
-                    <a class="btn btn-sm btn-warning mt-2" [routerLink]="['/pages/profile-settings']">
-                      Editar Perfi <i class="ri-edit-2-line"></i>
-                    </a>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <ul
-                  ngbNav
-                  #nav="ngbNav"
-                  [activeId]="1"
-                  class="nav nav-tabs mb-0 tab-style-8 scaleX"
-                  id="myTab"
-                  role="tablist"
-                >
-                  <li [ngbNavItem]="1" class="nav-item" role="presentation">
-                    <button
-                      ngbNavLink
-                      class="nav-link"
-                      id="profile-about-tab"
-                      data-bs-toggle="tab"
-                      data-bs-target="#profile-about-tab-pane"
-                      type="button"
-                      role="tab"
-                      aria-controls="profile-about-tab-pane"
-                      aria-selected="true"
-                    >
-                      Tu información
-                    </button>
-                    <ng-template ngbNavContent>
-                      <div class="row">
-                        <div class="col-xxl-12">
-                          <div class="row">
-                            <div class="col-xl-12 col-12">
-                              <div class="card custom-card">
-                                <div class="card-header">
-                                  <div class="card-title">Tu información</div>
-                                </div>
-                                <div class="card-body">
-                                  <p class="text-muted">
-                                    {{profileData.bio}}
-                                  </p>
-                                  <div class="text-muted">
-                                    <div
-                                      class="mb-2 d-flex align-items-center gap-1 flex-wrap"
-                                    >
-                                      <span
-                                        class="avatar avatar-sm avatar-rounded text-default"
-                                      >
-                                        <i
-                                          class="ri-mail-line align-middle fs-15"
-                                        ></i>
-                                      </span>
-                                      <span class="fw-medium text-default"
-                                        >Email :
-                                      </span>
-                                     {{userData.email}}
-                                    </div>
-                                    <div
-                                      class="mb-2 d-flex align-items-center gap-1 flex-wrap"
-                                    >
-                                      <span
-                                        class="avatar avatar-sm avatar-rounded text-default"
-                                      >
-                                        <i
-                                          class="ri-phone-line align-middle fs-15"
-                                        ></i>
-                                      </span>
-                                      <span class="fw-medium text-default"
-                                        >Phone :
-                                      </span>
-                                      {{profileData.phone_number}}
-                                    </div>
-                                    <div
-                                      class="mb-2 d-flex align-items-center gap-1 flex-wrap"
-                                    >
-                                      <span
-                                        class="avatar avatar-sm avatar-rounded text-default"
-                                      >
-                                        <i
-                                          class="ri-map-pin-line align-middle fs-15"
-                                        ></i>
-                                      </span>
-                                      <span class="fw-medium text-default"
-                                        >Lenguaje :
-                                      </span>
-                                      {{profileData.language}}
-                                    </div>
-                                    <div
-                                      class="mb-0 d-flex align-items-center gap-1"
-                                    >
-                                      <span
-                                        class="avatar avatar-sm avatar-rounded text-default"
-                                      >
-                                        <i
-                                          class="ri-building-line align-middle fs-15"
-                                        ></i>
-                                      </span>
-                                      <span class="fw-medium text-default"
-                                        >Timezone :
-                                      </span>
-                                        {{profileData.timezone}}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                            <!--<div class="col-xl-12">
-                              <div class="card custom-card overflow-hidden">
-                                <div class="card-header">
-                                  <div class="card-title">Social Media</div>
-                                </div>
-                                <div class="card-body p-0">
-                                  <ul
-                                    class="list-group list-group-flush social-media-list"
-                                  >
-                                    <li class="list-group-item">
-                                      <div
-                                        class="d-flex align-items-center gap-3 flex-wrap"
-                                      >
-                                        <div>
-                                          <span
-                                            class="avatar avatar-md bg-primary-transparent"
-                                            ><i
-                                              class="ri-facebook-circle-fill fs-4"
-                                            ></i
-                                          ></span>
-                                        </div>
-                                        <div>
-                                          <span class="d-block fw-medium"
-                                            >Facebook</span
-                                          >
-                                          <a
-                                            href="javascript:void(0);"
-                                            class="text-muted"
-                                            >https://www.facebook.com/johndoe</a
-                                          >
-                                        </div>
-                                      </div>
-                                    </li>
-                                    <li class="list-group-item">
-                                      <div
-                                        class="d-flex align-items-center gap-3 flex-wrap"
-                                      >
-                                        <div>
-                                          <span
-                                            class="avatar avatar-md bg-secondary-transparent"
-                                            ><i
-                                              class="ri-twitter-x-fill fs-4"
-                                            ></i
-                                          ></span>
-                                        </div>
-                                        <div>
-                                          <span class="d-block fw-medium"
-                                            >Twitter</span
-                                          >
-                                          <a
-                                            href="javascript:void(0);"
-                                            class="text-muted"
-                                            >https://twitter.com/johndoe</a
-                                          >
-                                        </div>
-                                      </div>
-                                    </li>
-                                    <li class="list-group-item">
-                                      <div
-                                        class="d-flex align-items-center gap-3 flex-wrap"
-                                      >
-                                        <div>
-                                          <span
-                                            class="avatar avatar-md bg-success-transparent"
-                                            ><i
-                                              class="ri-linkedin-box-fill fs-4"
-                                            ></i
-                                          ></span>
-                                        </div>
-                                        <div>
-                                          <span class="d-block fw-medium"
-                                            >Linkedin</span
-                                          >
-                                          <a
-                                            href="javascript:void(0);"
-                                            class="text-muted"
-                                            >https://www.linkedin.com/in/johndoe</a
-                                          >
-                                        </div>
-                                      </div>
-                                    </li>
-                                    <li class="list-group-item">
-                                      <div
-                                        class="d-flex align-items-center gap-3 flex-wrap"
-                                      >
-                                        <div>
-                                          <span
-                                            class="avatar avatar-md bg-orange-transparent"
-                                            ><i
-                                              class="ri-instagram-fill fs-4"
-                                            ></i
-                                          ></span>
-                                        </div>
-                                        <div>
-                                          <span class="d-block fw-medium"
-                                            >Instagram</span
-                                          >
-                                          <a
-                                            href="javascript:void(0);"
-                                            class="text-muted"
-                                            >https://www.instagram.com/johndoe</a
-                                          >
-                                        </div>
-                                      </div>
-                                    </li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </div>-->
-                          </div>
-                        </div>
-                      </div>
-                    </ng-template>
-                  </li>
-                </ul>
-              </div>
+
+          <dl class="pf-info">
+            <div class="pf-info-item">
+              <dt><i class="ri-mail-line"></i>Correo</dt>
+              <dd class="text-break">{{ p.email }}</dd>
             </div>
-          </div>
+            <div class="pf-info-item">
+              <dt><i class="ri-phone-line"></i>Teléfono</dt>
+              <dd>@if (p.phone) { {{ p.phone }} } @else { <span class="pf-missing">Sin agregar</span> }</dd>
+            </div>
+            <div class="pf-info-item">
+              <dt><i class="ri-cake-2-line"></i>Edad</dt>
+              <dd>@if (p.age !== null) { {{ p.age }} años } @else { <span class="pf-missing">Sin agregar</span> }</dd>
+            </div>
+            <div class="pf-info-item">
+              <dt><i class="ri-translate-2"></i>Idioma</dt>
+              <dd>@if (p.language) { {{ languageLabel(p.language) }} } @else { <span class="pf-missing">Sin agregar</span> }</dd>
+            </div>
+            <div class="pf-info-item pf-info-wide">
+              <dt><i class="ri-time-zone-line"></i>Zona horaria</dt>
+              <dd>@if (p.timezone) { {{ p.timezone }} } @else { <span class="pf-missing">Sin agregar</span> }</dd>
+            </div>
+          </dl>
         </div>
       </div>
-      <div class="col-xl-12 custom-tabs">
-        <div class="tab-content" id="profile-tabs" [ngbNavOutlet]="nav"></div>
+    </div>
+
+    <div class="col-xl-5 d-flex flex-column gap-4">
+      <!-- ================= Seguridad ================= -->
+      <div class="card custom-card mb-0">
+        <div class="card-header">
+          <div class="card-title">Seguridad</div>
+        </div>
+        <div class="card-body p-0">
+          <ul class="pf-list">
+            <li>
+              <span class="pf-list-icon" style="--tone: var(--primary-rgb)"><i class="ri-lock-password-line"></i></span>
+              <span class="pf-list-text">
+                <strong>Contraseña</strong>
+                <small>Usa al menos 8 caracteres y no la repitas en otros sitios.</small>
+              </span>
+              <button type="button" class="btn btn-sm btn-primary-light" (click)="openPassword()">Cambiar</button>
+            </li>
+            <li>
+              <span class="pf-list-icon" [style.--tone]="p.emailVerified ? 'var(--success-rgb)' : 'var(--warning-rgb)'">
+                <i [class]="p.emailVerified ? 'ri-mail-check-line' : 'ri-mail-close-line'"></i>
+              </span>
+              <span class="pf-list-text">
+                <strong>Correo</strong>
+                <small>{{ p.emailVerified ? 'Tu correo está verificado.' : 'Tu correo aún no está verificado.' }}</small>
+              </span>
+              <span class="pf-badge" [class.is-success]="p.emailVerified" [class.is-warning]="!p.emailVerified">
+                {{ p.emailVerified ? 'Verificado' : 'Pendiente' }}
+              </span>
+            </li>
+            <li>
+              <span class="pf-list-icon" style="--tone: var(--success-rgb)"><i class="ri-timer-line"></i></span>
+              <span class="pf-list-text">
+                <strong>Cierre automático de sesión</strong>
+                <small>Cerramos tu sesión tras 2 horas sin actividad.</small>
+              </span>
+              <span class="pf-badge is-success">Activo</span>
+            </li>
+            <li>
+              <span class="pf-list-icon" style="--tone: var(--secondary-rgb)"><i class="ri-shield-keyhole-line"></i></span>
+              <span class="pf-list-text">
+                <strong>Verificación en dos pasos</strong>
+                <small>Una capa extra de protección al iniciar sesión.</small>
+              </span>
+              <span class="pf-badge" [class.is-success]="p.twoFactor">{{ p.twoFactor ? 'Activa' : 'Próximamente' }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ================= Notificaciones ================= -->
+      <div class="card custom-card mb-0">
+        <div class="card-header justify-content-between">
+          <div class="card-title">Notificaciones</div>
+          <span class="fs-12 text-muted">{{ activeChannels() }} de {{ notificationItems.length }} activas</span>
+        </div>
+        <div class="card-body p-0">
+          <ul class="pf-list">
+            @for (n of notificationItems; track n.key) {
+              <li>
+                <span class="pf-list-icon" style="--tone: var(--primary-rgb)"><i [class]="n.icon"></i></span>
+                <label class="pf-list-text" [for]="'pf-' + n.key">
+                  <strong>{{ n.label }}</strong>
+                  <small>{{ n.hint }}</small>
+                </label>
+                <span class="pf-switch-wrap">
+                  @if (savingNotif() === n.key) {
+                    <span class="spinner-border spinner-border-sm text-primary" role="status" aria-label="Guardando"></span>
+                  }
+                  <span class="form-check form-switch m-0">
+                    <input class="form-check-input pf-switch" type="checkbox" role="switch" [id]="'pf-' + n.key"
+                      [checked]="p.notifications[n.key]" [disabled]="savingNotif() !== null"
+                      (change)="toggleNotification(n.key, $any($event.target))" />
+                  </span>
+                </span>
+              </li>
+            }
+          </ul>
+          <p class="pf-note">Los cambios se guardan automáticamente.</p>
+        </div>
       </div>
     </div>
   </div>
-</div>
- }@else {
-  <app-spk-profile-skeleton></app-spk-profile-skeleton> 
- }
+}
 
-<!-- End:: row-1 -->
+<!-- ================= Cambiar contraseña ================= -->
+@if (passwordOpen()) {
+  <div class="pf-modal-backdrop" (click)="closePassword()"></div>
+  <div class="pf-modal" role="dialog" aria-modal="true" aria-labelledby="pfPassTitle">
+    <div class="pf-modal-head">
+      <span class="pf-modal-icon"><i class="ri-lock-password-line"></i></span>
+      <div class="min-w-0">
+        <h5 class="mb-0 fw-semibold" id="pfPassTitle">Cambiar contraseña</h5>
+        <p class="mb-0 fs-12 text-muted">Tu sesión actual seguirá abierta.</p>
+      </div>
+      <button type="button" class="btn-close ms-auto" aria-label="Cerrar" (click)="closePassword()" [disabled]="passwordSaving()"></button>
+    </div>
+    <form class="pf-modal-body" [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate>
+      <div class="mb-3">
+        <label for="pfCurrent" class="form-label">Contraseña actual</label>
+        <input id="pfCurrent" class="form-control" [type]="showPasswords() ? 'text' : 'password'" autocomplete="current-password"
+          formControlName="current_password" [class.is-invalid]="invalid('current_password')" />
+        <div class="invalid-feedback">
+          {{ passwordForm.get('current_password')?.hasError('wrong') ? 'La contraseña actual no es correcta.' : 'Escribe tu contraseña actual.' }}
+        </div>
+      </div>
+      <div class="mb-3">
+        <label for="pfNew" class="form-label">Nueva contraseña</label>
+        <input id="pfNew" class="form-control" [type]="showPasswords() ? 'text' : 'password'" autocomplete="new-password"
+          formControlName="new_password" [class.is-invalid]="invalid('new_password')" />
+        <div class="invalid-feedback">Debe tener al menos 8 caracteres.</div>
+      </div>
+      <div class="mb-2">
+        <label for="pfConfirm" class="form-label">Repite la nueva contraseña</label>
+        <input id="pfConfirm" class="form-control" [type]="showPasswords() ? 'text' : 'password'" autocomplete="new-password"
+          formControlName="new_password_confirmation" [class.is-invalid]="invalid('new_password_confirmation')" />
+        <div class="invalid-feedback">Las contraseñas no coinciden.</div>
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="pfShow" [checked]="showPasswords()" (change)="showPasswords.set(!showPasswords())" />
+        <label class="form-check-label fs-13" for="pfShow">Mostrar contraseñas</label>
+      </div>
+      <div class="pf-modal-actions">
+        <button type="button" class="btn btn-light" (click)="closePassword()" [disabled]="passwordSaving()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="passwordSaving()">
+          @if (passwordSaving()) {
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Guardando...
+          } @else {
+            <i class="ri-save-line me-1"></i>Guardar
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+}

@@ -17,6 +17,7 @@ import { ChatbotConversations } from '../../../../components/agents/chatbot-conv
 
 
 import { BACKEND_URL } from '../../../../shared/api-url';
+import { WIDGET_SRC } from '../../../../shared/kaica-widget';
 interface WidgetData {
   title: string;
   value: string;
@@ -247,7 +248,7 @@ export class ViewAgent implements OnInit{
     const publicKey = this.route.snapshot.paramMap.get('public_key');
     return `<!-- Código de integración del Chatbot -->
 <script 
-  src="https://chatbotv2-auerf7dbcpdudjfs.mexicocentral-01.azurewebsites.net/widget/embed.js"
+  src="${WIDGET_SRC}"
   data-client="${publicKey}">
 </script>`;
   }

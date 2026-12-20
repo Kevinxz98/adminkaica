@@ -11,6 +11,7 @@ import { BACKEND_URL } from '../../../shared/api-url';
 import { ChartAgent } from '../chart-agent/chart-agent';
 import { ChatbotConversations } from '../chatbot-conversations/chatbot-conversations';
 import { firstError } from '../../services/service-form/service-form';
+import { embedSnippet } from '../../../shared/kaica-widget';
 
 type Channel = 'web' | 'whatsapp' | 'voice';
 
@@ -39,8 +40,6 @@ const CHANNELS: Record<Channel, { label: string; icon: string }> = {
   whatsapp: { label: 'WhatsApp', icon: 'ri-whatsapp-line' },
   voice: { label: 'Voz', icon: 'ri-phone-line' },
 };
-
-const WIDGET_SRC = 'https://chatbotv2-auerf7dbcpdudjfs.mexicocentral-01.azurewebsites.net/widget/embed.js';
 
 @Component({
   selector: 'app-view-agent-statistics',
@@ -91,7 +90,7 @@ export class ViewAgentStatistics implements OnInit {
   });
 
   embedCode = computed(
-    () => `<script src="${WIDGET_SRC}" data-client="${this.publicKey}"></script>`
+    () => embedSnippet(this.publicKey)
   );
 
   ngOnInit(): void {

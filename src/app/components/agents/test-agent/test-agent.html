@@ -1,6 +1,44 @@
+<div class="ta-page">
+  <div class="ta-hero">
+    <div class="ta-hero-icon"><i class="ri-chat-smile-3-line"></i></div>
+    <div class="min-w-0 flex-fill">
+      <h1 class="ta-title">Prueba tu agente</h1>
+      <p class="ta-subtitle">Así lo verán tus clientes en tu sitio web. Escríbele como si fueras uno de ellos.</p>
+    </div>
+    <a id="btn-volver" class="btn btn-light ta-back" [routerLink]="['/agents/my-agents']">
+      <i class="ri-arrow-left-line me-1"></i>Volver a mis agentes
+    </a>
+  </div>
 
-
-<a class="btn btn-info m-4"
-id="btn-volver"
-[routerLink]="['/agents/my-agents']"
->Volver</a>
+  <div class="card custom-card">
+    <div class="card-body ta-body">
+      @switch (status()) {
+        @case ('loading') {
+          <span class="spinner-border text-primary mb-3" role="status"></span>
+          <h6 class="fw-semibold mb-1">Cargando tu agente…</h6>
+          <p class="text-muted fs-13 mb-0">En unos segundos aparece el botón del chat abajo a la derecha.</p>
+        }
+        @case ('ready') {
+          <span class="ta-state-icon is-ok"><i class="ri-checkbox-circle-line"></i></span>
+          <h6 class="fw-semibold mb-1">Tu agente está listo</h6>
+          <p class="text-muted fs-13 mb-3">Abre el chat con el botón de abajo a la derecha o desde aquí.</p>
+          <button type="button" class="btn btn-primary" (click)="openChat()">
+            <i class="ri-chat-3-line me-1"></i>Abrir el chat
+          </button>
+          <ul class="ta-tips">
+            <li><i class="ri-lightbulb-line"></i>Haz las preguntas que te hacen tus clientes a diario.</li>
+            <li><i class="ri-bar-chart-2-line"></i>Estas conversaciones también aparecen en las estadísticas del agente.</li>
+          </ul>
+        }
+        @case ('error') {
+          <span class="ta-state-icon is-error"><i class="ri-error-warning-line"></i></span>
+          <h6 class="fw-semibold mb-1">No pudimos cargar tu agente</h6>
+          <p class="text-muted fs-13 mb-3">Revisa tu conexión e inténtalo de nuevo.</p>
+          <button type="button" class="btn btn-primary btn-sm" (click)="load()">
+            <i class="ri-refresh-line me-1"></i>Reintentar
+          </button>
+        }
+      }
+    </div>
+  </div>
+</div>

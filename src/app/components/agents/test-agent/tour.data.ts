@@ -2,23 +2,23 @@ export const STEPS_BUTTONS = {
     back: {
       classes: "back-button",
       secondary: true,
-      text: "Back",
+      text: "Atrás",
       type: "back"
     },
     cancel: {
       classes: "cancel-button",
       secondary: true,
-      text: "Exit",
+      text: "Salir",
       type: "cancel"
     },
     next: {
       classes: "next-button",
-      text: "Next",
+      text: "Siguiente",
       type: "next"
     },
     finish: {
         classes: "finish-button",
-        text: "Finish",
+        text: "Entendido",
         type: "next"
       }
   };
@@ -34,8 +34,8 @@ export const STEPS_BUTTONS = {
   export const addSteps:any = [
     {
         id: 'chat-toggle',
-        title: "Bienvenido a tu chatbt",
-        text: 'Este es el botón para abrir y cerrar el widget de chat. Haz clic en él para iniciar una conversación con tu asistente virtual.',
+        title: "Este es el botón de tu agente",
+        text: 'Tus clientes lo verán en tu sitio web. Tócalo para abrir el chat y empezar a probar tu agente.',
         attachTo: {
             element: '#chat-toggle',
             on:'bottom'
@@ -46,8 +46,8 @@ export const STEPS_BUTTONS = {
       },
       {
         id: 'btn-volver',
-        title: "Presiona volver para regresar",
-        text: 'Haz clic en el botón "Volver" para regresar a la página anterior o al panel principal de agentes. Esto te permitirá navegar fácilmente dentro de la aplicación.',
+        title: "Volver a tus agentes",
+        text: 'Cuando termines de probar, regresa aquí a la lista de tus agentes.',
         attachTo: {
             element: '#btn-volver',
             on:'bottom'

@@ -1,80 +1,74 @@
-import { Component, OnInit, Renderer2 } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Router } from '@angular/router';
-import { addSteps as defaultSteps, defaultStepOptions } from "./tour.data";
-import { ShepherdService } from "angular-shepherd";
-import { SharedModule } from '../../../shared/shared.module';
+import { ShepherdService } from 'angular-shepherd';
+import { addSteps, defaultStepOptions } from './tour.data';
+import { mountTestWidget, restoreSupportWidget } from '../../../shared/kaica-widget';
+
+const TOUR_KEY = 'kaica_test_tour_done';
 
 @Component({
   selector: 'app-test-agent',
+  standalone: true,
   imports: [RouterLink],
   templateUrl: './test-agent.html',
   styleUrl: './test-agent.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TestAgent {
-  publicKey: string | null = null;
+export class TestAgent implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private shepherd = inject(ShepherdService);
 
-  constructor(
-    private route: ActivatedRoute, 
-    private router: Router, 
-    private renderer: Renderer2,
-    private readonly _shepherdService: ShepherdService
-  ) {}
+  publicKey = '';
+  status = signal<'loading' | 'ready' | 'error'>('loading');
+  private destroyed = false;
+  private tourTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
-    this.publicKey = this.route.snapshot.paramMap.get('public_key');
-    console.log('Public Key:', this.publicKey);
-    if (this.publicKey) {
-      this.loadWidget(this.publicKey);
-    }
-    
-    setTimeout(() => {
-      this.startTour();
-    }, 1500);
-    
+    this.publicKey = this.route.snapshot.paramMap.get('public_key') ?? '';
+    this.load();
   }
 
-  startTour() {
-    this._shepherdService.defaultStepOptions = defaultStepOptions;
-    this._shepherdService.modal = true;
-    this._shepherdService.confirmCancel = false;
-    this._shepherdService.addSteps(defaultSteps);
-    this._shepherdService.start();
+  load(): void {
+    if (!this.publicKey) {
+      this.status.set('error');
+      return;
+    }
+    this.status.set('loading');
+    mountTestWidget(this.publicKey).then(
+      () => {
+        if (this.destroyed) return;
+        this.status.set('ready');
+        this.maybeStartTour();
+      },
+      () => {
+        if (!this.destroyed) this.status.set('error');
+      }
+    );
+  }
+
+  /** Abre el chat del agente, como si se tocara el botón flotante. */
+  openChat(): void {
+    document.getElementById('chat-toggle')?.click();
+  }
+
+  /** El tour se muestra solo la primera vez, y cuando el botón ya es el del agente. */
+  private maybeStartTour(): void {
+    if (localStorage.getItem(TOUR_KEY)) return;
+    this.tourTimer = setTimeout(() => {
+      if (this.destroyed || !document.getElementById('chat-toggle')) return;
+      localStorage.setItem(TOUR_KEY, '1');
+      this.shepherd.defaultStepOptions = defaultStepOptions;
+      this.shepherd.modal = true;
+      this.shepherd.confirmCancel = false;
+      this.shepherd.addSteps(addSteps);
+      this.shepherd.start();
+    }, 600);
   }
 
   ngOnDestroy(): void {
-    this.destroyWidget();
+    this.destroyed = true;
+    clearTimeout(this.tourTimer);
+    if (this.shepherd.isActive) this.shepherd.cancel();
+    restoreSupportWidget();
   }
-
-  loadWidget(publicKey: string) {
-    if (document.getElementById('kaica-widget')) return;
-
-    const script = this.renderer.createElement('script');
-    script.id = 'kaica-widget';
-    script.src = 'https://chatbotv2-auerf7dbcpdudjfs.mexicocentral-01.azurewebsites.net/widget/embed.js';
-    script.setAttribute('data-client', publicKey);
-    script.async = true;
-
-    this.renderer.appendChild(document.body, script);
-  }
-
-  
-
-  destroyWidget() {
-    // Eliminar script
-    const script = document.getElementById('kaica-widget');
-    if (script) script.remove();
-
-    const chatToggle = document.getElementById('chat-toggle');
-    if (chatToggle) chatToggle.remove();
-
-    // Eliminar contenedor del widget (por si acaso)
-    document.querySelectorAll('.chatbot-widget')
-  .forEach(el => el.remove());
-
-    // Limpieza extra: listeners globales (opcional)
-    document.body.classList.remove('kaica-widget-open');
-  }
-
-
 }

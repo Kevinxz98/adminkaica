@@ -1,213 +1,184 @@
-import {
-  Component,
-  Input,
-  OnChanges,
-  SimpleChanges,
-  ViewChild,
-} from '@angular/core';
+import { Component, Input, OnChanges } from '@angular/core';
 import { NgApexchartsModule } from 'ng-apexcharts';
-import { ChartComponent } from 'ng-apexcharts';
-import {
+import type {
   ApexAxisChartSeries,
-  ApexResponsive,
   ApexChart,
-  ApexTitleSubtitle,
-  ApexXAxis,
-  ApexYAxis,
-  ApexPlotOptions,
   ApexDataLabels,
+  ApexFill,
+  ApexGrid,
   ApexLegend,
+  ApexMarkers,
+  ApexPlotOptions,
+  ApexResponsive,
   ApexStroke,
   ApexTooltip,
-  ApexGrid,
+  ApexXAxis,
+  ApexYAxis,
 } from 'ng-apexcharts';
-import { CommonModule } from '@angular/common';
 
-export type ChartOptions = {
+interface DayStat {
+  date: string;
+  interactions: number;
+  tokens_used: number;
+}
+
+interface ChartConfig {
   series: ApexAxisChartSeries;
   chart: ApexChart;
-  responsive: ApexResponsive[];
-  labels: any;
-  title: ApexTitleSubtitle;
   xaxis: ApexXAxis;
-  yaxis: ApexYAxis | ApexYAxis[];
+  yaxis: ApexYAxis[];
   plotOptions: ApexPlotOptions;
   dataLabels: ApexDataLabels;
-  legend: ApexLegend;
   stroke: ApexStroke;
-  tooltip: ApexTooltip;
-  grid: ApexGrid;
+  fill: ApexFill;
+  markers: ApexMarkers;
   colors: string[];
-};
+  grid: ApexGrid;
+  tooltip: ApexTooltip;
+  legend: ApexLegend;
+  responsive: ApexResponsive[];
+}
+
+const fmt = (n: number) => (Number(n) || 0).toLocaleString('es-CO');
 
 @Component({
   selector: 'app-chart-agent',
-  imports: [NgApexchartsModule, CommonModule],
+  imports: [NgApexchartsModule],
   templateUrl: './chart-agent.html',
   styleUrl: './chart-agent.scss',
 })
 export class ChartAgent implements OnChanges {
-  @ViewChild('chart') chart!: ChartComponent;
+  /** Respuesta de /statistics/{key}/seven-days */
   @Input() chatbotStats: any;
 
-  public chartOptions: Partial<ChartOptions> = {};
+  days: DayStat[] = [];
+  options: ChartConfig | null = null;
+  totalMessages = 0;
+  totalTokens = 0;
+  avgPerDay = 0;
+  busiest: { label: string; count: number } | null = null;
+  period = '';
 
-  constructor() {
-    // Configuración inicial del gráfico (se actualizará con datos reales)
-    this.chartOptions = {
-      series: [],
+  readonly fmt = fmt;
+
+  ngOnChanges(): void {
+    const raw: DayStat[] = this.chatbotStats?.data?.daily_stats ?? [];
+    this.days = [...raw]
+      .map((d) => ({ date: d.date, interactions: Number(d.interactions) || 0, tokens_used: Number(d.tokens_used) || 0 }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    this.totalMessages = this.days.reduce((t, d) => t + d.interactions, 0);
+    this.totalTokens = this.days.reduce((t, d) => t + d.tokens_used, 0);
+    this.avgPerDay = this.days.length ? Math.round((this.totalMessages / this.days.length) * 10) / 10 : 0;
+
+    const top = this.days.reduce<DayStat | null>((best, d) => (!best || d.interactions > best.interactions ? d : best), null);
+    this.busiest = top && top.interactions > 0 ? { label: this.dayLabel(top.date, true), count: top.interactions } : null;
+
+    const p = this.chatbotStats?.data?.period;
+    this.period = p ? `${this.shortDate(p.start_date)} – ${this.shortDate(p.end_date)}` : '';
+
+    this.options = this.days.length ? this.buildOptions() : null;
+  }
+
+  private buildOptions(): ChartConfig {
+    const css = getComputedStyle(document.documentElement);
+    const primary = this.rgb(css.getPropertyValue('--primary-rgb'), '#2563EB');
+    const muted = css.getPropertyValue('--text-muted').trim() || '#8c9097';
+    const border = css.getPropertyValue('--default-border').trim() || '#e5e7eb';
+
+    return {
+      series: [
+        { name: 'Mensajes', type: 'column', data: this.days.map((d) => d.interactions) },
+        { name: 'Tokens', type: 'line', data: this.days.map((d) => d.tokens_used) },
+      ],
       chart: {
-        type: 'bar',
-        height: 400,
-        stacked: false,
-        toolbar: {
-          show: true,
-          tools: {
-            download: true,
-            selection: false,
-            zoom: false,
-            zoomin: false,
-            zoomout: false,
-            pan: false,
-            reset: false,
-          },
-        },
+        type: 'line',
+        height: 300,
+        fontFamily: 'inherit',
+        toolbar: { show: false },
+        zoom: { enabled: false },
+        animations: { speed: 400 },
       },
-      plotOptions: {
-        bar: {
-          horizontal: false,
-          columnWidth: '55%',
-          borderRadius: 5,
-        },
-      },
-      dataLabels: {
-        enabled: false,
-      },
-      stroke: {
-        show: true,
-        width: 2,
-        colors: ['transparent'],
-      },
+      colors: [primary, '#F59E0B'],
+      plotOptions: { bar: { columnWidth: '45%', borderRadius: 6, borderRadiusApplication: 'end' } },
+      dataLabels: { enabled: false },
+      stroke: { width: [0, 3], curve: 'smooth' },
+      fill: { opacity: [0.9, 1] },
+      markers: { size: [0, 4], strokeWidth: 2, hover: { size: 6 } },
       xaxis: {
-        categories: [],
-        title: {
-          text: 'Fecha',
-        },
+        categories: this.days.map((d) => this.dayLabel(d.date)),
+        labels: { style: { colors: muted, fontSize: '11px' } },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
       },
       yaxis: [
         {
-          title: {
-            text: 'Tokens Usados',
-          },
+          seriesName: 'Mensajes',
           min: 0,
+          forceNiceScale: true,
+          labels: { style: { colors: muted }, formatter: (v: number) => fmt(Math.round(v)) },
+          title: { text: 'Mensajes', style: { color: muted, fontWeight: 500 } },
         },
         {
+          seriesName: 'Tokens',
           opposite: true,
-          title: {
-            text: 'Interacciones / Dominios',
+          min: 0,
+          forceNiceScale: true,
+          labels: { style: { colors: muted }, formatter: (v: number) => this.compact(v) },
+          title: { text: 'Tokens', style: { color: muted, fontWeight: 500 } },
+        },
+      ],
+      grid: { borderColor: border, strokeDashArray: 4, padding: { left: 4, right: 4 } },
+      tooltip: {
+        shared: true,
+        intersect: false,
+        x: { formatter: (_: number, o?: any) => this.dayLabel(this.days[o?.dataPointIndex]?.date, true) },
+        y: { formatter: (v: number) => fmt(v) },
+      },
+      legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px', markers: { size: 5 } } as ApexLegend,
+      responsive: [
+        {
+          breakpoint: 576,
+          options: {
+            chart: { height: 240 },
+            yaxis: [
+              { seriesName: 'Mensajes', min: 0, labels: { formatter: (v: number) => fmt(Math.round(v)) } },
+              { seriesName: 'Tokens', opposite: true, min: 0, show: false },
+            ],
+            legend: { horizontalAlign: 'left' },
           },
         },
       ],
-      colors: ['#3B82F6', '#10B981', '#F59E0B'],
-      grid: {
-        borderColor: '#E5E7EB',
-      },
-      tooltip: {
-        y: {
-          formatter: function (val) {
-            return val.toLocaleString();
-          },
-        },
-      },
-      legend: {
-        position: 'top',
-        horizontalAlign: 'center',
-      },
     };
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['chatbotStats'] && this.chatbotStats?.data.daily_stats) {
-      this.updateChart();
-    }
+  private dayLabel(date: string | undefined, long = false): string {
+    if (!date) return '';
+    const [y, m, d] = date.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const today = new Date();
+    const diff = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - dt.getTime()) / 86400000);
+    if (diff === 0) return 'Hoy';
+    if (diff === 1) return 'Ayer';
+    const label = long
+      ? dt.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' })
+      : dt.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
-  private updateChart(): void {
-    const dailyStats = this.chatbotStats.data.daily_stats;
-
-    // Ordenar por fecha
-    const sortedStats = [...dailyStats].sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-    );
-
-    // Formatear fechas para el eje X
-    const categories = sortedStats.map((stat) => {
-      const [year, month, day] = stat.date.split('-').map(Number);
-
-      const date = new Date(year, month - 1, day); 
-
-      return date.toLocaleDateString('es-CO', {
-        day: 'numeric',
-        month: 'short',
-      });
-    });
-    // Preparar las series de datos
-    const interactions = sortedStats.map((stat) => stat.interactions);
-    const uniqueDomains = sortedStats.map((stat) => stat.unique_domains);
-    const tokensUsed = sortedStats.map((stat) => stat.tokens_used);
-
-    // Actualizar las opciones del gráfico
-    this.chartOptions = {
-      ...this.chartOptions,
-      series: [
-        {
-          name: 'Tokens Usados',
-          type: 'bar',
-          data: tokensUsed,
-        },
-        {
-          name: 'Interacciones',
-          type: 'column',
-          data: interactions,
-        },
-        {
-          name: 'Dominios Únicos',
-          type: 'column',
-          data: uniqueDomains,
-        },
-      ] as ApexAxisChartSeries,
-      xaxis: {
-        ...this.chartOptions.xaxis,
-        categories: categories,
-      },
-    };
+  private shortDate(date: string): string {
+    const [y, m, d] = date.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
   }
 
-  // Métodos para calcular totales
-  getTotalInteractions(): number {
-    if (!this.chatbotStats?.data.daily_stats) return 0;
-    return this.chatbotStats.data.daily_stats.reduce(
-      (total: number, day: any) => total + day.interactions,
-      0
-    );
+  private compact(v: number): string {
+    if (v >= 1_000_000) return `${Math.round(v / 100_000) / 10} M`;
+    if (v >= 1000) return `${Math.round(v / 100) / 10} k`;
+    return String(Math.round(v));
   }
 
-  getTotalTokens(): number {
-    if (!this.chatbotStats?.data.daily_stats) return 0;
-    return this.chatbotStats.data.daily_stats.reduce(
-      (total: number, day: any) => total + day.tokens_used,
-      0
-    );
-  }
-
-  getPeriodRange(): string {
-    if (!this.chatbotStats?.data?.period) return '';
-    const period = this.chatbotStats.data.period;
-    const start = new Date(period.start_date);
-    const end = new Date(period.end_date);
-
-    return `${start.toLocaleDateString('es-ES')} - ${end.toLocaleDateString(
-      'es-ES'
-    )}`;
+  private rgb(value: string, fallback: string): string {
+    const parts = value.split(',').map((x) => parseInt(x.trim(), 10));
+    return parts.length === 3 && parts.every((n) => !isNaN(n)) ? `rgb(${parts.join(',')})` : fallback;
   }
 }

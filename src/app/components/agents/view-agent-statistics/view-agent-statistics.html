@@ -1,64 +1,242 @@
-<div class="row row-cols-1 row-cols-xxl-3 row-cols-xl-3 row-cols-md-3">
-  @if (isLoading) { @for (i of [1,2, 3]; track i) {
-  <div class="col">
-    <app-spk-employee-card-skeleton />
-  </div>
-  } }@else{ @for(widget of Agentdata;track $index){
-  <div class="col">
-    <spk-employee-card [widget]="widget"></spk-employee-card>
-  </div>
-  } }
+<app-breadcrumb title="Mis agentes" [subtitle]="false" [active_item]="agent()?.nombre || 'Estadísticas'"></app-breadcrumb>
+
+<div class="st">
+  <a routerLink="/agents/my-agents" class="st-back"><i class="ri-arrow-left-line"></i> Mis agentes</a>
+
+  @if (loading()) {
+    <div class="card custom-card st-hero st-skeleton">
+      <div class="card-body">
+        <span class="sk sk-avatar"></span>
+        <div class="flex-fill"><span class="sk w-50 mb-2"></span><span class="sk w-25"></span></div>
+      </div>
+    </div>
+    <div class="st-kpis">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="card custom-card st-kpi st-skeleton"><div class="card-body"><span class="sk w-50 mb-2"></span><span class="sk w-75"></span></div></div>
+      }
+    </div>
+  } @else if (loadError(); as e) {
+    <div class="card custom-card">
+      <div class="card-body st-empty">
+        <span class="st-empty-icon"><i [class]="e.retry ? 'ri-wifi-off-line' : 'ri-robot-2-line'"></i></span>
+        <h5 class="fw-semibold">{{ e.title }}</h5>
+        <p class="text-muted">{{ e.text }}</p>
+        <div class="d-flex gap-2 justify-content-center flex-wrap">
+          @if (e.retry) {
+            <button type="button" class="btn btn-primary" (click)="load()"><i class="ri-refresh-line me-1"></i> Reintentar</button>
+          }
+          <a routerLink="/agents/my-agents" class="btn btn-light">Volver a mis agentes</a>
+        </div>
+      </div>
+    </div>
+  } @else if (agent(); as a) {
+    <!-- ============ Encabezado del agente ============ -->
+    <div class="card custom-card st-hero" [style.--agent]="a.color">
+      <div class="card-body">
+        <span class="st-avatar" [style.background]="a.avatarUrl ? null : a.color" [style.color]="textColor(a.color)">
+          @if (a.avatarUrl) { <img [src]="a.avatarUrl" alt="" (error)="onAvatarError()" /> } @else { {{ initial(a) }} }
+          <span class="st-avatar-dot" [class]="status().cls"></span>
+        </span>
+
+        <div class="st-hero-info">
+          <h4 class="st-name">{{ a.nombre }}</h4>
+          <div class="st-sub">
+            {{ a.nombreEmpresa }}@if (a.categoria) { <span class="sep">·</span>{{ a.categoria }} }
+          </div>
+          <div class="st-badges">
+            <span class="st-status" [class]="status().cls"><span class="dot"></span>{{ status().label }}</span>
+            <span class="st-chip"><i [class]="channels[a.channel].icon"></i> {{ channels[a.channel].label }}</span>
+            @if (a.createdAt) {
+              <span class="st-chip"><i class="ri-calendar-line"></i> Desde {{ a.createdAt | date: 'dd/MM/yyyy' }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="st-hero-actions">
+          <a class="btn btn-primary btn-wave" [routerLink]="['/agents/test-agent', a.publicKey]"><i class="ri-chat-3-line me-1"></i> Probar</a>
+          <a class="btn btn-light" [routerLink]="['/agents/my-agents', a.publicKey, 'edit']"><i class="ri-settings-3-line me-1"></i> Editar</a>
+          <button type="button" class="btn" [class.btn-outline-warning]="isActive()" [class.btn-outline-success]="!isActive()"
+            (click)="toggleStatus()" [disabled]="toggling()">
+            @if (toggling()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            } @else {
+              <i [class]="isActive() ? 'ri-pause-circle-line me-1' : 'ri-play-circle-line me-1'"></i>
+            }
+            {{ isActive() ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </div>
+      @if (!isActive()) {
+        <div class="st-hero-note">
+          <i class="ri-information-line"></i>
+          Este agente no está respondiendo a tus clientes. Actívalo cuando quieras que empiece a atender.
+        </div>
+      }
+    </div>
+
+    <!-- ============ Indicadores ============ -->
+    <div class="st-kpis">
+      <div class="card custom-card st-kpi" style="--tone: var(--primary-rgb)">
+        <div class="card-body">
+          <span class="st-kpi-icon"><i class="ri-message-3-line"></i></span>
+          <div class="min-w-0">
+            <div class="st-kpi-label">Mensajes totales</div>
+            <div class="st-kpi-value">{{ fmt(a.totalMessages) }}</div>
+            <div class="st-kpi-foot">Desde que lo contrataste</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card custom-card st-kpi" style="--tone: var(--success-rgb)">
+        <div class="card-body">
+          <span class="st-kpi-icon"><i class="ri-line-chart-line"></i></span>
+          <div class="min-w-0">
+            <div class="st-kpi-label">Últimos 7 días</div>
+            <div class="st-kpi-value">
+              @if (weekLoading()) { <span class="sk sk-inline"></span> }
+              @else if (summary()) { {{ fmt(summary().total_interactions) }} }
+              @else { — }
+            </div>
+            <div class="st-kpi-foot">
+              @if (trend() !== null) {
+                <span class="st-trend" [class.up]="trend()! > 0" [class.down]="trend()! < 0">
+                  <i [class]="trend()! > 0 ? 'ri-arrow-up-line' : trend()! < 0 ? 'ri-arrow-down-line' : 'ri-subtract-line'"></i>
+                  {{ trend()! > 0 ? '+' : '' }}{{ trend() }}%
+                </span>
+                vs. semana anterior
+              } @else {
+                mensajes esta semana
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card custom-card st-kpi" style="--tone: var(--secondary-rgb)">
+        <div class="card-body">
+          <span class="st-kpi-icon"><i class="ri-cpu-line"></i></span>
+          <div class="min-w-0">
+            <div class="st-kpi-label">Tokens usados</div>
+            <div class="st-kpi-value">{{ fmt(a.totalTokens) }}</div>
+            <div class="st-kpi-foot">≈ {{ fmt(avgTokens()) }} por mensaje</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card custom-card st-kpi" style="--tone: var(--warning-rgb)">
+        <div class="card-body">
+          <span class="st-kpi-icon"><i class="ri-time-line"></i></span>
+          <div class="min-w-0">
+            <div class="st-kpi-label">Última actividad</div>
+            <div class="st-kpi-value st-kpi-value-sm">{{ a.lastActivity }}</div>
+            <div class="st-kpi-foot">Último mensaje recibido</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- ============ Gráfica ============ -->
+      <div class="col-xl-8">
+        <div class="card custom-card h-100 mb-0">
+          <div class="card-header st-card-header">
+            <div>
+              <div class="card-title">Actividad de los últimos 7 días</div>
+              <p class="st-card-sub">Mensajes y tokens usados por día</p>
+            </div>
+            @if (weekError()) {
+              <button type="button" class="btn btn-sm btn-light" (click)="loadWeek()"><i class="ri-refresh-line"></i></button>
+            }
+          </div>
+          <div class="card-body">
+            @if (weekLoading()) {
+              <div class="st-chart-skeleton">
+                @for (h of [40, 65, 30, 80, 55, 70, 45]; track $index) { <span [style.height.%]="h"></span> }
+              </div>
+            } @else if (weekError()) {
+              <div class="st-empty py-4">
+                <span class="st-empty-icon"><i class="ri-bar-chart-2-line"></i></span>
+                <p class="text-muted mb-3">No pudimos cargar la actividad de la semana.</p>
+                <button type="button" class="btn btn-sm btn-primary-light" (click)="loadWeek()">Reintentar</button>
+              </div>
+            } @else {
+              <app-chart-agent [chatbotStats]="week()"></app-chart-agent>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ Instalación / canal ============ -->
+      <div class="col-xl-4">
+        <div class="card custom-card h-100 mb-0">
+          @switch (a.channel) {
+            @case ('web') {
+              <div class="card-header st-card-header">
+                <div>
+                  <div class="card-title">Instálalo en tu sitio web</div>
+                  <p class="st-card-sub">Un solo paso, sin programar</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <p class="fs-13 mb-2">
+                  Copia este código y pégalo antes de <code>&lt;/body&gt;</code> en tu página
+                  @if (a.sitioWeb) { (<a [href]="siteHref(a.sitioWeb)" target="_blank" rel="noopener">{{ a.sitioWeb }}</a>) }.
+                </p>
+                <div class="st-code">
+                  <pre><code>{{ embedCode() }}</code></pre>
+                  <button type="button" class="btn btn-sm" [class.btn-success]="copied() === 'code'" [class.btn-primary]="copied() !== 'code'"
+                    (click)="copy(embedCode(), 'code')">
+                    <i [class]="copied() === 'code' ? 'ri-check-line' : 'ri-file-copy-line'"></i>
+                    {{ copied() === 'code' ? 'Copiado' : 'Copiar código' }}
+                  </button>
+                </div>
+                <ul class="st-steps">
+                  <li><i class="ri-checkbox-circle-line"></i> Funciona en WordPress, Wix, Shopify y cualquier página.</li>
+                  <li><i class="ri-checkbox-circle-line"></i> El chat aparece en la esquina que elegiste al configurarlo.</li>
+                  @if (!isActive()) {
+                    <li class="text-warning"><i class="ri-error-warning-line"></i> Actívalo para que el chat responda.</li>
+                  }
+                </ul>
+              </div>
+            }
+            @default {
+              <div class="card-header st-card-header">
+                <div>
+                  <div class="card-title">Conexión con {{ a.channel === 'whatsapp' ? 'WhatsApp' : 'llamadas' }}</div>
+                  <p class="st-card-sub">Estado del canal</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="st-channel">
+                  <span class="st-channel-icon" [class.wa]="a.channel === 'whatsapp'"><i [class]="channels[a.channel].icon"></i></span>
+                  <div>
+                    <div class="fw-semibold">Conexión pendiente</div>
+                    <div class="fs-12 text-muted">
+                      @if (a.phone) { Número configurado: {{ a.phone }}. }
+                      Te avisaremos cuando el canal esté listo para recibir {{ a.channel === 'whatsapp' ? 'mensajes' : 'llamadas' }}.
+                    </div>
+                  </div>
+                </div>
+                <p class="fs-12 text-muted mb-0 mt-3">Mientras tanto puedes probar sus respuestas con el botón "Probar".</p>
+              </div>
+            }
+          }
+          <div class="card-footer st-keyrow">
+            <span class="fs-12 text-muted">Clave del agente</span>
+            <code class="text-truncate">{{ a.publicKey }}</code>
+            <button type="button" class="btn btn-icon btn-sm btn-light" (click)="copy(a.publicKey, 'key')" aria-label="Copiar clave">
+              <i [class]="copied() === 'key' ? 'ri-check-line text-success' : 'ri-file-copy-line'"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ Conversaciones ============ -->
+    <div class="mt-4">
+      @if (a.id) {
+        <app-chatbot-conversations [chatbotId]="a.id" [agentName]="a.nombre"></app-chatbot-conversations>
+      }
+    </div>
+  }
 </div>
-
-@if (isLoading){
-<app-spk-agent-details-card-skeleton></app-spk-agent-details-card-skeleton>
-}@else{ @for (card of AgentDetails; track $index) {
-<div class="col-md-12 col-lg-12 col-xl-12 mb-4">
-  <app-spk-agent-details-card
-    [avatar]="card.avatar ?? ''"
-    [name]="card.nombre"
-    [estadoClass]="card.estadoClass?? ''"
-    [estadoActivacion]="card.estadoActivacion"
-    [categoria]="card.categoria"
-    [nombreEmpresa]="card.nombreEmpresa"
-    [sitioWeb]="card.sitioWeb?? ''"
-    [openaiModel]="card.openaiModel"
-    [color]="card.color"
-    [createdAt]="card.created_at"
-    [statusClass]="card.statusClass?? ''"
-    [status]="card.status == '1' ? 'Activo' : 'Inactivo'"
-    [apiKey]="card.public_key ?? ''"
-    (edit)="editBot(card.public_key ?? '')"
-    (test)="testBot(card.public_key ?? '')"
-    (disable)="disableBot(card.public_key ?? '')"
-  >
-    >
-  </app-spk-agent-details-card>
-</div>
-} } @if(chatbotStats && !isLoading){
-<app-chart-agent [chatbotStats]="chatbotStats"></app-chart-agent>
-}
-
-<app-showcode-card
-  [classbody]="'pb-3'"
-  [title]="'Basic Usage'"
-  [prism]="agentCode"
-  [showCodeByDefault]="true"
->
-  <div class="alert alert-warning alert-dismissible fade show" role="alert">
-    <strong *ngIf="userName">Hola {{ userName }}!</strong>
-    Copia y pega el siguiente código justo antes de cerrar la etiqueta
-    <code>&lt;/body&gt;</code> de tu sitio web.
-
-    <button
-      type="button"
-      class="btn-close"
-      data-bs-dismiss="alert"
-      aria-label="Close"
-    >
-      <i class="bi bi-x"></i>
-    </button>
-  </div>
-</app-showcode-card>
-
-<app-chatbot-conversations [chatbotId]="chatbotId"></app-chatbot-conversations>

@@ -1,267 +1,271 @@
 import {
   Component,
-  OnInit,
-  Input,
-  OnDestroy,
   ElementRef,
-  HostListener,
-  inject,
-  TemplateRef,
-  ViewChild,
+  Input,
+  OnChanges,
   SimpleChanges,
+  computed,
+  inject,
+  signal,
+  viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import {
-  NgbModule,
-  NgbNavModule,
-  NgbOffcanvas,
-} from '@ng-bootstrap/ng-bootstrap';
-import { OverlayscrollbarsModule } from 'overlayscrollbars-ngx';
-import { PickerComponent } from '@ctrl/ngx-emoji-mart';
-import {
-  Subscription,
-  debounceTime,
-  distinctUntilChanged,
-  Subject,
-} from 'rxjs';
+import { ChatService, ChatSession, ChatMessage } from '../../../shared/services/chat-service.service';
 
-import { SharedModule } from '../../../shared/shared.module';
-import {
-  ChatService,
-  ChatSession,
-  ChatMessage,
-} from '../../../shared/services/chat-service.service';
-import { ChangeDetectorRef } from '@angular/core';
+interface Conversation {
+  id: string;
+  title: string;
+  preview: string;
+  count: number;
+  startedAt: Date | null;
+  endedAt: Date | null;
+  source: string | null;
+  ip: string | null;
+}
+
+interface ThreadItem {
+  kind: 'day' | 'msg';
+  key: string;
+  label?: string;
+  sender?: 'user' | 'bot';
+  html?: string;
+  time?: string;
+}
+
+const MOBILE_QUERY = '(max-width: 991.98px)';
 
 @Component({
   selector: 'app-chatbot-conversations',
   standalone: true,
-  imports: [
-    SharedModule,
-    CommonModule,
-    OverlayscrollbarsModule,
-    NgbNavModule,
-    NgbModule,
-    FormsModule,
-  ],
+  imports: [],
   templateUrl: './chatbot-conversations.html',
   styleUrl: './chatbot-conversations.scss',
-  providers: [NgbOffcanvas],
 })
-export class ChatbotConversations {
-  @Input({ required: true }) chatbotId!: number;
+export class ChatbotConversations implements OnChanges {
+  @Input({ required: true }) chatbotId!: number | null | undefined;
+  /** Nombre que se muestra en las respuestas del agente. */
+  @Input() agentName = 'Agente';
 
-  message: string = '';
-  showEmojiPicker: boolean = false;
-  isLoading: boolean = true;
-  isLoadingMessages: boolean = false;
+  private chat = inject(ChatService);
+  private scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
-  allchats: ChatSession[] = [];
-  activeSession: ChatSession | null = null;
-  activeMessages: ChatMessage[] = [];
-  chatbotInfo: any = null;
+  conversations = signal<Conversation[]>([]);
+  loading = signal(true);
+  listError = signal(false);
 
-  chatbotAvatar: string | null = null;
+  activeId = signal<string | null>(null);
+  messages = signal<ChatMessage[]>([]);
+  loadingMessages = signal(false);
+  messagesError = signal(false);
+  showInfo = signal(false);
 
-  private pendingActiveSession: ChatSession | null = null;
-  private updatePending = false;
+  agentColor = signal('#2563EB');
+  query = signal('');
 
-  private offcanvasService = inject(NgbOffcanvas);
-  private chatService = inject(ChatService);
-  private cdr = inject(ChangeDetectorRef);
+  /** En celular: true = se ve la conversación, false = la lista. */
+  threadOpen = signal(false);
 
-  isOpen: boolean = false;
-  @ViewChild('emojiPicker') emojiPicker!: ElementRef;
+  private requested: string | null = null;
 
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent) {
-    if (
-      this.showEmojiPicker &&
-      this.emojiPicker &&
-      !this.emojiPicker.nativeElement.contains(event.target)
-    ) {
-      this.showEmojiPicker = false;
-    }
-  }
+  filtered = computed(() => {
+    const q = this.normalize(this.query());
+    if (!q) return this.conversations();
+    return this.conversations().filter((c) => this.normalize(`${c.title} ${c.preview} ${c.source ?? ''}`).includes(q));
+  });
 
-  today: string = new Date().toISOString().split('T')[0]; // Formato YYYY-MM-DD
+  active = computed(() => this.conversations().find((c) => c.id === this.activeId()) ?? null);
 
-  ngOnInit() {
-    if (this.chatbotId) {
-      this.loadConversations();
-    }
-    this.today = new Date().toISOString().split('T')[0];
-  }
-
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['chatbotId'] && !changes['chatbotId'].firstChange) {
-      this.resetChat();
-      this.loadConversations();
-    }
-  }
-
-  resetChat() {
-    this.allchats = [];
-    this.activeSession = null;
-    this.activeMessages = [];
-    this.message = '';
-  }
-
-  loadConversations() {
-    if (!this.chatbotId) {
-      this.safeUpdate(() => {
-        this.isLoading = false;
-      });
-      return;
-    }
-
-    this.safeUpdate(() => {
-      this.isLoading = true;
-    });
-
-    this.chatService.getConversations(this.chatbotId).subscribe({
-      next: (response) => {
-        this.safeUpdate(() => {
-          if (response.success) {
-            this.chatbotAvatar = response.chatbot?.avatar || null;
-            this.allchats = response.conversations || [];
-            this.chatbotInfo = response.chatbot;
-
-            if (this.allchats.length > 0) {
-              // Programar el handleClick para más tarde
-              setTimeout(() => {
-                this.safeUpdate(() => {
-                  this.handleClick(this.allchats[0]);
-                });
-              });
-            }
-          }
-          this.isLoading = false;
-        });
-      },
-      error: (error) => {
-        console.error('Error loading conversations:', error);
-        this.safeUpdate(() => {
-          this.isLoading = false;
-        });
-      },
-    });
-  }
-
-  avatarErrorMap = new Set<string>();
-
-  onAvatarError(key: string): void {
-    this.avatarErrorMap.add(key);
-  }
-
-  shouldShowFallback(key: string, image?: string): boolean {
-    return !image || this.avatarErrorMap.has(key);
-  }
-
-  getInitial(text?: string): string {
-    return text?.trim()?.charAt(0)?.toUpperCase() || '?';
-  }
-
-  // Función helper para actualizaciones seguras
-  private safeUpdate(callback: () => void): void {
-    if (typeof requestAnimationFrame !== 'undefined') {
-      requestAnimationFrame(() => {
-        callback();
-        this.cdr.detectChanges();
-      });
-    } else {
-      setTimeout(() => {
-        callback();
-        this.cdr.detectChanges();
-      });
-    }
-  }
-
-  handleClick(session: ChatSession): void {
-    console.log('handleClick llamado con session:', session);
-
-    // Usar Promise.resolve() para el próximo microtask
-    Promise.resolve().then(() => {
-      this.activeSession = session;
-      console.log('activeSession actualizado:', this.activeSession);
-
-      this.loadSessionMessages(session.session_id);
-
-      if (window.innerWidth <= 992) {
-        document
-          .querySelector('.main-chart-wrapper')
-          ?.classList.add('responsive-chat-open');
+  thread = computed<ThreadItem[]>(() => {
+    const out: ThreadItem[] = [];
+    let lastDate = '';
+    this.messages().forEach((m, i) => {
+      if (m.date && m.date !== lastDate) {
+        lastDate = m.date;
+        out.push({ kind: 'day', key: `d-${m.date}`, label: this.dayLabel(m.date) });
       }
-
-      this.cdr.detectChanges();
-    });
-  }
-
-  loadSessionMessages(sessionId: string) {
-    console.log('loadSessionMessages llamado con sessionId:', sessionId);
-    console.log('chatbotId actual:', this.chatbotId);
-
-    if (!sessionId || !this.chatbotId) {
-      console.error('sessionId o chatbotId no válidos:', {
-        sessionId,
-        chatbotId: this.chatbotId,
+      out.push({
+        kind: 'msg',
+        key: `m-${i}`,
+        sender: m.sender === 'bot' ? 'bot' : 'user',
+        html: this.format(m.content ?? ''),
+        time: (m.time ?? '').toLowerCase().replace(' ', '\u00a0'),
       });
-      return;
+    });
+    return out;
+  });
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['chatbotId']) {
+      this.reset();
+      if (this.chatbotId) this.load();
+      else this.loading.set(false);
     }
+  }
 
-    this.isLoadingMessages = true;
-    console.log('isLoadingMessages establecido a true');
+  private reset(): void {
+    this.conversations.set([]);
+    this.activeId.set(null);
+    this.messages.set([]);
+    this.threadOpen.set(false);
+    this.requested = null;
+  }
 
-    this.chatService.getSessionMessages(this.chatbotId, sessionId).subscribe({
-      next: (response) => {
-        console.log('Respuesta recibida del servicio:', response);
-        if (response.success) {
-          console.log('Mensajes recibidos:', response.messages);
-          this.activeMessages = response.messages;
-        } else {
-          console.error('Respuesta no exitosa:', response);
+  load(): void {
+    if (!this.chatbotId) return;
+    this.loading.set(true);
+    this.listError.set(false);
+    this.chat.getConversations(this.chatbotId).subscribe({
+      next: (res) => {
+        if (!res?.success) {
+          this.listError.set(true);
+          this.loading.set(false);
+          return;
         }
-        this.isLoadingMessages = false;
-        this.cdr.detectChanges();
-        console.log('Vista actualizada');
+        if (res.chatbot?.color) this.agentColor.set(res.chatbot.color);
+        const list = (res.conversations ?? []).map((c) => this.toConversation(c));
+        this.conversations.set(list);
+        this.loading.set(false);
+
+        const keep = list.find((c) => c.id === this.activeId());
+        if (keep) return;
+        // En escritorio se abre la más reciente; en celular se deja ver la lista.
+        if (list.length && !this.isMobile()) this.open(list[0], false);
+        else {
+          this.activeId.set(null);
+          this.messages.set([]);
+        }
       },
-      error: (error) => {
-        console.error('Error en loadSessionMessages:', error);
-        console.error('Error completo:', error);
-        this.isLoadingMessages = false;
-        this.cdr.detectChanges();
-      },
-      complete: () => {
-        console.log('Suscripción completada');
+      error: () => {
+        this.listError.set(true);
+        this.loading.set(false);
       },
     });
   }
 
-  sendMessage() {
-    if (!this.message.trim() || !this.activeSession || !this.chatbotId) return;
-
-    // Aquí iría la lógica para enviar un nuevo mensaje al chatbot
-    console.log('Enviando mensaje al chatbot:', this.chatbotId, this.message);
-    this.message = '';
+  open(c: Conversation, userAction = true): void {
+    this.showInfo.set(false);
+    if (userAction) this.threadOpen.set(true);
+    if (this.activeId() === c.id && !this.messagesError()) return;
+    this.activeId.set(c.id);
+    this.loadMessages(c.id);
   }
 
-  open(content: any) {
-    this.offcanvasService.open(content, { position: 'end', scroll: true });
-    this.isOpen = !this.isOpen;
+  back(): void {
+    this.threadOpen.set(false);
   }
 
-  removedetails() {
-    document
-      .querySelector('.main-chart-wrapper')
-      ?.classList.remove('responsive-chat-open');
+  loadMessages(sessionId: string): void {
+    if (!this.chatbotId) return;
+    this.requested = sessionId;
+    this.loadingMessages.set(true);
+    this.messagesError.set(false);
+    this.messages.set([]);
+    this.chat.getSessionMessages(this.chatbotId, sessionId).subscribe({
+      next: (res) => {
+        if (this.requested !== sessionId) return; // respuesta de una conversación anterior
+        this.messages.set(res?.success ? res.messages ?? [] : []);
+        this.messagesError.set(!res?.success);
+        this.loadingMessages.set(false);
+        setTimeout(() => this.scrollToBottom());
+      },
+      error: () => {
+        if (this.requested !== sessionId) return;
+        this.messagesError.set(true);
+        this.loadingMessages.set(false);
+      },
+    });
   }
 
-  detailsclick1(content: TemplateRef<any>) {
-    this.offcanvasService.open(content, { position: 'end' });
+  retryMessages(): void {
+    const id = this.activeId();
+    if (id) this.loadMessages(id);
   }
 
-  addEmoji(event: any) {
-    this.message += event.emoji?.native || event.native || '';
+  private scrollToBottom(): void {
+    const el = this.scroller()?.nativeElement;
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+
+  private toConversation(c: ChatSession): Conversation {
+    return {
+      id: c.session_id,
+      title: (c.title || '').trim() || 'Nueva conversación',
+      preview: (c.last_message || '').trim(),
+      count: Number(c.message_count) || 0,
+      startedAt: this.parse(c.created_at),
+      endedAt: this.parse(c.last_message_time),
+      source: c.source || null,
+      ip: c.ip || null,
+    };
+  }
+
+  /** Fechas del backend: "2026-12-19 10:21:00" (hora del servidor). */
+  private parse(v: string | null | undefined): Date | null {
+    if (!v) return null;
+    const d = new Date(String(v).replace(' ', 'T'));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  when(d: Date | null): string {
+    if (!d) return '';
+    const days = this.daysAgo(d);
+    if (days === 0) return d.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+    if (days === 1) return 'Ayer';
+    if (days < 7) return d.toLocaleDateString('es-CO', { weekday: 'short' });
+    return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  }
+
+  fullDate(d: Date | null): string {
+    return d
+      ? d.toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : '—';
+  }
+
+  private dayLabel(date: string): string {
+    const [y, m, d] = date.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const days = this.daysAgo(dt);
+    if (days === 0) return 'Hoy';
+    if (days === 1) return 'Ayer';
+    return dt.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  private daysAgo(d: Date): number {
+    const now = new Date();
+    const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    return Math.round((a - b) / 86400000);
+  }
+
+  initial(text: string): string {
+    const ch = text.match(/[\p{L}\p{N}]/u)?.[0];
+    return ch ? ch.toUpperCase() : '?';
+  }
+
+  textColor(hex: string): string {
+    const h = (hex || '#2563EB').replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#fff';
+  }
+
+  /** Texto seguro con negritas (**x**), saltos de línea y enlaces. */
+  private format(text: string): string {
+    const esc = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    return esc
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  }
+
+  private isMobile(): boolean {
+    return typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches;
+  }
+
+  private normalize(s: string): string {
+    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 }

@@ -1,293 +1,245 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { StatisticsService } from '../../../shared/services/statistics-service.service';
-import { ActivatedRoute } from '@angular/router';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import Swal from 'sweetalert2';
+import { ToastrService } from 'ngx-toastr';
 import { SharedModule } from '../../../shared/shared.module';
-import { SpkEmployeeCard } from '../../../@spk/reusable-widgets/spk-employee-card/spk-employee-card';
-import { SpkEmployeeCardSkeleton } from '../../../@spk/reusable-widgets/spk-employee-card-skeleton/spk-employee-card-skeleton';
-import { ChangeDetectorRef } from '@angular/core';
-import { SpkAgentDetailsCard } from '../../../@spk/reusable-ui-elements/spk-agent-details-card/spk-agent-details-card';
-import { SpkAgentDetailsCardSkeleton } from '../../../@spk/reusable-ui-elements/spk-agent-details-card-skeleton/spk-agent-details-card-skeleton';
-import { ChartAgent } from '../chart-agent/chart-agent';
-import { ShowcodeCard } from '../../../shared/components/showcode-card/showcode-card';
-import { Auth } from '../../../shared/services/auth.service';
-import { Observable } from 'rxjs';
-import { ChatbotConversations } from '../chatbot-conversations/chatbot-conversations';
-import { number } from 'echarts';
-import { ChatService } from '../../../shared/services/chat-service.service';
-import { Router } from '@angular/router';
-
-
+import { StatisticsService } from '../../../shared/services/statistics-service.service';
+import { ChatbotService } from '../../../shared/services/chatbot-service.service';
 import { BACKEND_URL } from '../../../shared/api-url';
-interface WidgetData {
-  title: string;
-  value: string;
-  badgeText: string;
-  iconClass: string;
-  color: string;
-  percentChange: string;
-  percentageColorClass: string;
-  badge?: boolean;
-  cardColor: string;
-  flexClass: string;
-}
+import { ChartAgent } from '../chart-agent/chart-agent';
+import { ChatbotConversations } from '../chatbot-conversations/chatbot-conversations';
+import { firstError } from '../../services/service-form/service-form';
 
-interface Chatbot {
-  user_id: number;
-  public_key?: string;
+type Channel = 'web' | 'whatsapp' | 'voice';
+
+interface AgentInfo {
+  id: number | null;
+  publicKey: string;
   nombre: string;
-  categoria: string;
   nombreEmpresa: string;
+  categoria: string;
   sitioWeb: string | null;
-  apiKey: string;
-  openaiModel: string;
-  avatar: string | null;
+  avatarUrl: string | null;
   color: string;
-
   estadoActivacion: string;
-  estadoClass?: string; // 👈 clase visual del estado
-  openai_model: string;
-  status: string;
-  statusClass?: string; // 👈 clase visual del estado
-
-  created_at: string; // ISO date string
-
-  total_messages?: number;
-  total_tokens?: number;
-  last_activity?: string | null;
+  model: string;
+  channel: Channel;
+  phone: string | null;
+  createdAt: string | null;
+  totalMessages: number;
+  totalTokens: number;
+  lastActivity: string;
+  lastActivityAt: string | null;
 }
+
+const CHANNELS: Record<Channel, { label: string; icon: string }> = {
+  web: { label: 'Chat web', icon: 'ri-chat-smile-3-line' },
+  whatsapp: { label: 'WhatsApp', icon: 'ri-whatsapp-line' },
+  voice: { label: 'Voz', icon: 'ri-phone-line' },
+};
+
+const WIDGET_SRC = 'https://chatbotv2-auerf7dbcpdudjfs.mexicocentral-01.azurewebsites.net/widget/embed.js';
 
 @Component({
   selector: 'app-view-agent-statistics',
-  imports: [
-    SharedModule,
-    SpkEmployeeCard,
-    SpkEmployeeCardSkeleton,
-    SpkAgentDetailsCard,
-    SpkAgentDetailsCardSkeleton,
-    ChartAgent,
-    ShowcodeCard,
-    ChatbotConversations
-  ],
+  imports: [SharedModule, RouterLink, DatePipe, ChartAgent, ChatbotConversations],
   templateUrl: './view-agent-statistics.html',
   styleUrl: './view-agent-statistics.scss',
 })
 export class ViewAgentStatistics implements OnInit {
+  private route = inject(ActivatedRoute);
+  private statistics = inject(StatisticsService);
+  private chatbots = inject(ChatbotService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
-  userState$!: Observable<{
-    isLoggedIn: boolean;
-    user: any;
-    isLoading: boolean;
-  }>;
+  readonly channels = CHANNELS;
 
-  statisticData: any;
-  detailsAgentData: any;
-  dateData: any;
-  Agentdata: WidgetData[] = [];
-  AgentDetails: Chatbot[] = [];
-  AgentDateData: any = {
-    series: [],
-    categories: [],
-  };
+  publicKey = '';
+  agent = signal<AgentInfo | null>(null);
+  loading = signal(true);
+  loadError = signal<{ title: string; text: string; retry: boolean } | null>(null);
 
-  currentUser$!: Observable<any>;
-  chatbotStats: any;
-  chartOptions: any = {};
-  userName = '';
-  isLoading = true;
-  chatbotId: any;
-  allchats: any[] = [];
+  week = signal<any>(null);
+  weekLoading = signal(true);
+  weekError = signal(false);
 
-  constructor(
-    private statisticsService: StatisticsService,
-    private route: ActivatedRoute,
-    private sanitizer: DomSanitizer,
-    private cdr: ChangeDetectorRef,
-    private authService: Auth,
-    private router: Router
-  ) {}
+  toggling = signal(false);
+  copied = signal<'code' | 'key' | null>(null);
+
+  isActive = computed(() => this.agent()?.estadoActivacion === 'Activo');
+
+  status = computed(() => {
+    const e = this.agent()?.estadoActivacion;
+    if (e === 'Activo') return { label: 'Activo', cls: 'is-active' };
+    if (e === 'Borrador') return { label: 'Borrador', cls: 'is-draft' };
+    return { label: 'Inactivo', cls: 'is-paused' };
+  });
+
+  summary = computed(() => this.week()?.data?.summary ?? null);
+  trend = computed<number | null>(() => {
+    const t = this.week()?.data?.trends;
+    if (!t?.previous_week_comparison?.interactions) return null;
+    return Math.round(t.interaction_change_percentage);
+  });
+
+  avgTokens = computed(() => {
+    const a = this.agent();
+    return a && a.totalMessages > 0 ? Math.round(a.totalTokens / a.totalMessages) : 0;
+  });
+
+  embedCode = computed(
+    () => `<script src="${WIDGET_SRC}" data-client="${this.publicKey}"></script>`
+  );
 
   ngOnInit(): void {
-    const publicKey = this.route.snapshot.paramMap.get('public_key')!;
-    this.me();
-    this.loadBasicStats(publicKey);
-    this.loadSevenDaysStats(publicKey);
-    this.loadAgentStatistics(publicKey);
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
+      this.publicKey = p.get('public_key') ?? '';
+      this.load();
+    });
   }
 
-
-  me(): void {
-    this.authService.me().subscribe({
-      next: (user) => { 
-        this.userName = user.user.name; // <- asi es como se asigna el nombre
-        console.log('Usuario actual:', user.user.name);
-        this.cdr.detectChanges();
+  load(): void {
+    this.loading.set(true);
+    this.loadError.set(null);
+    this.statistics.getBasicStats(this.publicKey).subscribe({
+      next: (res) => {
+        this.agent.set(this.toAgent(res));
+        this.loading.set(false);
       },
-      error: (error) => {
-        console.error('Error obteniendo usuario actual:', error); 
-        this.cdr.detectChanges();
-      }
+      error: (err) => {
+        this.loading.set(false);
+        if (err?.status === 404) {
+          this.loadError.set({
+            title: 'No encontramos este agente',
+            text: 'Puede que lo hayas eliminado o que el enlace esté incompleto.',
+            retry: false,
+          });
+        } else if (err?.status === 401 || err?.status === 403) {
+          this.loadError.set({
+            title: 'Este agente no pertenece a tu cuenta',
+            text: 'Solo puedes ver las estadísticas de tus propios agentes.',
+            retry: false,
+          });
+        } else {
+          this.loadError.set({
+            title: 'No pudimos cargar las estadísticas',
+            text: 'Revisa tu conexión e inténtalo de nuevo.',
+            retry: true,
+          });
+        }
+      },
+    });
+    this.loadWeek();
+  }
+
+  loadWeek(): void {
+    this.weekLoading.set(true);
+    this.weekError.set(false);
+    this.statistics.getSevenDaysStats(this.publicKey).subscribe({
+      next: (res) => {
+        this.week.set(res);
+        this.weekLoading.set(false);
+      },
+      error: () => {
+        this.weekError.set(true);
+        this.weekLoading.set(false);
+      },
     });
   }
 
-  loadBasicStats(publicKey: string): void {
-    this.statisticsService.getBasicStats(publicKey).subscribe((data) => {
-      this.isLoading = true;
-      this.statisticData = data;
-      this.Agentdata = [
-        {
-          title: 'Mensajes totales',
-          value:
-            this.statisticData?.total_messages !== undefined &&
-            this.statisticData?.total_messages !== null
-              ? this.statisticData.total_messages.toLocaleString('es-ES')
-              : 'Sin datos disponibles',
-          badgeText: 'Ultimo Mes',
-          iconClass: 'ri-message-3-fill',
-          color: 'primary',
-          cardColor: 'primary',
-          percentChange: '',
-          percentageColorClass: '',
-          badge: true,
-          flexClass: 'flex-wrap',
-        },
-        {
-          title: 'Token totales usados',
-          value:
-            this.statisticData?.tokens_used !== undefined &&
-            this.statisticData?.tokens_used !== null
-              ? this.statisticData.tokens_used.toLocaleString()
-              : 'Sin datos disponibles',
-          badgeText: 'Ultimo Mes',
-          iconClass: 'ri-token-swap-line',
-          color: 'secondary',
-          cardColor: 'secondary',
-          percentChange: '',
-          percentageColorClass: '',
-          badge: true,
-          flexClass: 'flex-wrap',
-        },
-        {
-          title: 'Ultima actividad de mensajes',
-          value: this.statisticData.last_activity,
-          badgeText: 'Ultimo Mes',
-          iconClass: 'ri-calendar-event-line',
-          color: 'success',
-          cardColor: 'success',
-          percentChange: '',
-          percentageColorClass: '',
-          badge: true,
-          flexClass: 'flex-wrap',
-        },
-      ];
-
-      this.AgentDetails = [
-        {
-          public_key: this.route.snapshot.paramMap.get('public_key')!,
-          user_id: this.statisticData?.stats.user_id ?? 0,
-          avatar: `${BACKEND_URL}/chatbots/avatar/${this.statisticData?.stats.avatar}`,
-          nombre: this.statisticData?.stats.nombre ?? '',
-          estadoActivacion: this.statisticData?.stats.estadoActivacion ?? '',
-          estadoClass: this.getEstadoClass(
-            this.statisticData?.stats.estadoActivacion
-          ),
-          categoria: this.statisticData?.stats.categoria ?? '',
-          nombreEmpresa: this.statisticData?.stats.nombreEmpresa ?? '',
-          sitioWeb: this.statisticData?.stats.sitioWeb ?? '',
-          openaiModel: this.statisticData?.stats.openai_model ?? '',
-          openai_model: this.statisticData?.stats.openai_model ?? '',
-          color: this.statisticData?.stats.color ?? '',
-          created_at: this.statisticData?.stats.created_at ?? '',
-          status: this.statisticData?.stats.status ?? '',
-          statusClass: this.getStatusClass(this.statisticData?.stats.status),
-          apiKey: this.statisticData?.stats.public_key ?? '',
-        },
-      ];
-
-      this.isLoading = false;
-      this.cdr.detectChanges();
-      console.log('Basic Stats:', data);
-    });
+  private toAgent(res: any): AgentInfo {
+    const s = res?.stats ?? {};
+    const channel: Channel = s.channel in CHANNELS ? s.channel : 'web';
+    return {
+      id: s.id ?? null,
+      publicKey: this.publicKey,
+      nombre: s.nombre || 'Agente',
+      nombreEmpresa: s.nombreEmpresa ?? '',
+      categoria: s.categoria ?? '',
+      sitioWeb: s.sitioWeb || null,
+      avatarUrl: s.avatar ? `${BACKEND_URL}/storage/${s.avatar}` : null,
+      color: s.color || '#2563EB',
+      estadoActivacion: s.estadoActivacion ?? '',
+      model: s.openai_model ?? '',
+      channel,
+      phone: s.phone ?? null,
+      createdAt: s.created_at ?? null,
+      totalMessages: Number(res?.total_messages) || 0,
+      totalTokens: Number(res?.tokens_used) || 0,
+      lastActivity: res?.last_activity || 'Sin actividad reciente',
+      lastActivityAt: res?.last_activity_at ?? null,
+    };
   }
 
-  getEstadoClass(estado?: string): string {
-    switch (estado) {
-      case 'Activar':
-        return 'badge bg-success';
-      case 'Activo':
-        return 'badge bg-success';
-      case 'Solo Guardar':
-        return 'badge bg-warning';
-      case 'Guardado':
-        return 'badge bg-warning';
-      case 'Guardar como borrador':
-        return 'badge bg-secondary';
-      case 'Borrador':
-        return 'badge bg-secondary';
-      default:
-        return 'badge bg-light text-dark';
+  fmt(n: number | null | undefined): string {
+    return (Number(n) || 0).toLocaleString('es-CO');
+  }
+
+  initial(a: AgentInfo): string {
+    return (a.nombre.trim().charAt(0) || 'A').toUpperCase();
+  }
+
+  textColor(hex: string): string {
+    const h = (hex || '#2563EB').replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#fff';
+  }
+
+  siteHref(url: string): string {
+    return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  }
+
+  onAvatarError(): void {
+    this.agent.update((a) => (a ? { ...a, avatarUrl: null } : a));
+  }
+
+  async copy(text: string, what: 'code' | 'key'): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.copied.set(what);
+      setTimeout(() => this.copied.set(null), 2000);
+    } catch {
+      this.toastr.error('No pudimos copiar. Selecciona el texto y cópialo manualmente.');
     }
   }
 
-  editBot(public_key: string) {
-    this.router.navigate([
-      '/agents/my-agents',
-      public_key,
-      'edit'
-    ]);
-  }
-
-  testBot(public_key: string) {
-    this.router.navigate([
-      '/agents/test-agent',
-      public_key,
-    ]);
-
-  }
-
-  disableBot(public_key: string) {
-    console.log('Desactivar bot con key:', public_key);
-  }
-
-  getStatusClass(status?: number): string {
-    return status === 1 ? 'badge bg-success' : 'badge bg-danger';
-  }
-
-  loadAgentStatistics(publicKey: string): void {
-    this.statisticsService
-      .getStatisticsForAgent(publicKey)
-      .subscribe((data) => {
-        console.log('Statistics for agent:', data);
+  toggleStatus(): void {
+    const a = this.agent();
+    if (!a) return;
+    const activate = !this.isActive();
+    Swal.fire({
+      title: activate ? `¿Activar a ${a.nombre}?` : `¿Desactivar a ${a.nombre}?`,
+      text: activate
+        ? 'Empezará a responder a tus clientes.'
+        : 'Dejará de responder hasta que lo vuelvas a activar. No se borra nada.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: activate ? 'Sí, activar' : 'Sí, desactivar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: activate ? '#16a34a' : '#f59e0b',
+      reverseButtons: true,
+    }).then(({ isConfirmed }) => {
+      if (!isConfirmed) return;
+      const newStatus = activate ? 'Activo' : 'Inactivo';
+      const fd = new FormData();
+      fd.append('estadoActivacion', newStatus);
+      this.toggling.set(true);
+      this.chatbots.toggleAgentStatus(a.publicKey, fd).subscribe({
+        next: () => {
+          this.agent.update((x) => (x ? { ...x, estadoActivacion: newStatus } : x));
+          this.toggling.set(false);
+          this.toastr.success(activate ? `Activamos a ${a.nombre}.` : `Desactivamos a ${a.nombre}.`);
+        },
+        error: (err) => {
+          this.toggling.set(false);
+          this.toastr.error(firstError(err) || 'No pudimos cambiar el estado. Inténtalo de nuevo.');
+        },
       });
-  }
-
-  loadSevenDaysStats(publicKey: string): void {
-    this.statisticsService.getSevenDaysStats(publicKey).subscribe({
-      next: (data) => {
-        this.chatbotStats = data;
-        this.chatbotId = this.chatbotStats.chatbot_info.id; //<- asignar el id del chatbot
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      },
-      error: (error) => {
-        console.error('Error:', error);
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      },
     });
-  }
-
-
-
-
-
-  get agentCode(): string {
-    const publicKey = this.route.snapshot.paramMap.get('public_key');
-    return `<!-- Código de integración del Chatbot -->
-    <!-- Copia y pega este código justo antes de cerrar la etiqueta </body> -->
-<script 
-  src="https://chatbotv2-auerf7dbcpdudjfs.mexicocentral-01.azurewebsites.net/widget/embed.js"
-  data-client="${publicKey}">
-</script>`;
   }
 }

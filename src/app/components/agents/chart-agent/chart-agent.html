@@ -1,64 +1,47 @@
-<!-- chatbot-stats-chart-apex.component.html -->
-<div class="chart-container">
-  <div *ngIf="chatbotStats?.data.daily_stats?.length > 0; else noData">
-    <div id="chart">
-      <apx-chart 
-        [series]="chartOptions.series || []"
-        [chart]="chartOptions.chart || { type: 'bar' }"
-        [xaxis]="chartOptions.xaxis || {}"
-        [yaxis]="chartOptions.yaxis || {}"
-        [plotOptions]="chartOptions.plotOptions || {}"
-        [dataLabels]="chartOptions.dataLabels || {}"
-        [stroke]="chartOptions.stroke || {}"
-        [colors]="chartOptions.colors || []"
-        [tooltip]="chartOptions.tooltip || {}"
-        [grid]="chartOptions.grid || {}"
-        [legend]="chartOptions.legend || {}"
-        class="chart">
-      </apx-chart>
-    </div>
-    
-    <!-- Información adicional (igual que antes) -->
-    <div class="stats-summary mt-4">
-      <div class="row">
-        <div class="col-md-4">
-          <div class="card">
-            <div class="card-body text-center">
-              <h6 class="card-title text-muted">Total Interacciones</h6>
-              <p class="card-text display-6 text-success">
-                {{ getTotalInteractions() | number }}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card">
-            <div class="card-body text-center">
-              <h6 class="card-title text-muted">Total Tokens</h6>
-              <p class="card-text display-6 text-primary">
-                {{ getTotalTokens() | number }}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card">
-            <div class="card-body text-center">
-              <h6 class="card-title text-muted">Período</h6>
-              <p class="card-text text-secondary">
-                {{ getPeriodRange() }}
-              </p>
-            </div>
-          </div>
-        </div>
+@if (options && totalMessages > 0) {
+  <div class="ca">
+    <apx-chart
+      [series]="options.series"
+      [chart]="options.chart"
+      [xaxis]="options.xaxis"
+      [yaxis]="options.yaxis"
+      [plotOptions]="options.plotOptions"
+      [dataLabels]="options.dataLabels"
+      [stroke]="options.stroke"
+      [fill]="options.fill"
+      [markers]="options.markers"
+      [colors]="options.colors"
+      [grid]="options.grid"
+      [tooltip]="options.tooltip"
+      [legend]="options.legend"
+      [responsive]="options.responsive"
+    ></apx-chart>
+
+    <div class="ca-summary">
+      <div>
+        <span class="ca-label">Mensajes</span>
+        <span class="ca-value">{{ fmt(totalMessages) }}</span>
+      </div>
+      <div>
+        <span class="ca-label">Promedio por día</span>
+        <span class="ca-value">{{ fmt(avgPerDay) }}</span>
+      </div>
+      <div>
+        <span class="ca-label">Día más activo</span>
+        <span class="ca-value ca-value-sm">{{ busiest?.label }} <small>({{ fmt(busiest?.count ?? 0) }})</small></span>
+      </div>
+      <div>
+        <span class="ca-label">Tokens</span>
+        <span class="ca-value">{{ fmt(totalTokens) }}</span>
       </div>
     </div>
   </div>
-  
-  <ng-template #noData>
-    <div class="alert alert-info text-center p-4">
-      <i class="bi bi-bar-chart me-2"></i>
-      <span>No hay datos disponibles para mostrar.</span>
-    </div>
-  </ng-template>
-</div>
+} @else {
+  <div class="ca-empty">
+    <span class="ca-empty-icon"><i class="ri-bar-chart-2-line"></i></span>
+    <p class="fw-semibold mb-1">Sin actividad esta semana</p>
+    <p class="text-muted fs-13 mb-0">
+      Cuando tus clientes le escriban, aquí verás cuántos mensajes recibe cada día{{ period ? ' (' + period + ')' : '' }}.
+    </p>
+  </div>
+}

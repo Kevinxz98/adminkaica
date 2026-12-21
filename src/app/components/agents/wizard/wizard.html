@@ -11,7 +11,11 @@
       <div class="card-body text-center py-5">
         <span class="avatar avatar-xl avatar-rounded bg-danger-transparent mb-3"><i class="ri-error-warning-line fs-28"></i></span>
         <h5 class="fw-semibold">{{ e }}</h5>
-        <a routerLink="/agents/view-agents" class="btn btn-primary mt-2">Ver agentes disponibles</a>
+        @if (admin) {
+          <a routerLink="/clients/view-clients" class="btn btn-primary mt-2">Volver a los clientes</a>
+        } @else {
+          <a routerLink="/agents/view-agents" class="btn btn-primary mt-2">Ver agentes disponibles</a>
+        }
       </div>
     </div>
   } @else if (saved()) {
@@ -23,7 +27,9 @@
           {{ isEdit ? 'Cambios guardados' : '¡Listo! Creamos a ' + (form.controls.nombre.value || 'tu agente') }}
         </h3>
         <p class="text-muted mb-4 mx-auto" style="max-width: 32rem">
-          @if (isEdit) {
+          @if (admin) {
+            Actualizamos la configuración del agente{{ owner() ? ' de ' + owner()!.name : '' }}. El cambio quedó en el registro de administradores.
+          } @else if (isEdit) {
             Actualizamos la configuración de tu agente.
           } @else if (channel() === 'web') {
             Lo encontrarás en "Mis agentes", donde puedes revisar sus conversaciones y estadísticas.
@@ -32,7 +38,7 @@
           }
         </p>
         <button type="button" class="btn btn-primary btn-lg" (click)="goToMyAgents()">
-          Ir a mis agentes <i class="ri-arrow-right-line ms-1"></i>
+          {{ admin ? 'Volver al cliente' : 'Ir a mis agentes' }} <i class="ri-arrow-right-line ms-1"></i>
         </button>
       </div>
     </div>
@@ -60,6 +66,21 @@
         </div>
       </div>
     </div>
+
+    @if (admin) {
+      <div class="wz-admin" role="note">
+        <span class="wz-admin-icon"><i class="ri-shield-user-line"></i></span>
+        <div class="min-w-0 flex-fill">
+          <strong>Modo administrador</strong>
+          <span>
+            Estás editando el agente de
+            @if (owner(); as o) {<b>{{ o.name }}</b> ({{ o.email }}).} @else {un cliente.}
+            Cada cambio que guardes queda registrado.
+          </span>
+        </div>
+        <a [routerLink]="backLink()" class="btn btn-sm btn-light flex-none"><i class="ri-arrow-left-line me-1"></i>Volver al cliente</a>
+      </div>
+    }
 
     <div class="row g-4">
       <!-- ================= Pasos ================= -->

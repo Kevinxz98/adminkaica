@@ -206,7 +206,8 @@
                                     <button class="btn btn-icon btn-sm btn-outline-info" title="Probar agente">
                                       <i class="ti ti-player-play"></i>
                                     </button>
-                                    <button class="btn btn-icon btn-sm btn-outline-warning" title="Editar">
+                                    <button class="btn btn-icon btn-sm btn-outline-warning" title="Editar agente"
+                                      [routerLink]="['/clients/agents/edit', chatbot.public_key]">
                                       <i class="ti ti-edit"></i>
                                     </button>
                                     <button 
@@ -281,7 +282,7 @@
 
                               <!-- Footer -->
                               <div class="agent-card-actions">
-                                <button class="btn-edit" title="Editar agente">
+                                <button class="btn-edit" title="Editar agente" [routerLink]="['/clients/agents/edit', chatbot.public_key]">
                                   <i class="ti ti-edit me-1"></i> Editar
                                 </button>
                                 <button class="btn-probar" title="Probar agente">

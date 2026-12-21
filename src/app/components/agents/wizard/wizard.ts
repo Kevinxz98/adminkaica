@@ -13,6 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ChatbotService } from '../../../shared/services/chatbot-service.service';
 import { AgentService } from '../../../shared/services/agent-service.service';
+import { ClientsService } from '../../../shared/services/clients-service.service';
 import { AgentChannel } from '../../../shared/services/servicios.service';
 import { BACKEND_URL } from '../../../shared/api-url';
 import {
@@ -53,6 +54,7 @@ export class Wizard implements OnInit {
   private router = inject(Router);
   private chatbotService = inject(ChatbotService);
   private agentService = inject(AgentService);
+  private clients = inject(ClientsService);
   private toastr = inject(ToastrService);
 
   // Opciones (los valores coinciden con la validación del backend).
@@ -68,6 +70,9 @@ export class Wizard implements OnInit {
   slug: string | null = null;
   publicKey: string | null = null;
   isEdit = false;
+  /** Abierto desde clients/agents/edit: un administrador edita el agente de un cliente. */
+  readonly admin = !!inject(ActivatedRoute).snapshot.data['admin'];
+  owner = signal<{ id: number; name: string; email: string } | null>(null);
 
   agentName = signal('');
   channel = signal<AgentChannel>('web');
@@ -210,8 +215,12 @@ export class Wizard implements OnInit {
   }
 
   private loadChatbot(): void {
-    this.chatbotService.getChatbotByPublicKey(this.publicKey!).subscribe({
+    const load$ = this.admin
+      ? this.clients.getAdminAgent(this.publicKey!)
+      : this.chatbotService.getChatbotByPublicKey(this.publicKey!);
+    load$.subscribe({
       next: (c) => {
+        if (this.admin) this.owner.set(c.owner ?? null);
         this.setChannel(c.channel ?? 'web');
         this.agentName.set(c.nombre ?? '');
         // Sin nulos: los controles del formulario no los admiten.
@@ -260,7 +269,9 @@ export class Wizard implements OnInit {
       error: (err) => {
         this.loadError.set(
           err?.status === 403
-            ? 'Este agente no pertenece a tu cuenta.'
+            ? this.admin
+              ? 'Tu cuenta no tiene permiso para ver los agentes de los clientes.'
+              : 'Este agente no pertenece a tu cuenta.'
             : err?.status === 404
               ? 'No encontramos este agente. Puede que lo hayas eliminado.'
               : 'No pudimos cargar este agente.'
@@ -451,13 +462,17 @@ export class Wizard implements OnInit {
     this.saving.set(true);
     this.submitError.set(null);
     const fd = this.buildFormData();
-    const req = this.isEdit
-      ? this.chatbotService.updateChatbot(this.publicKey!, fd)
-      : this.chatbotService.saveChatbot(fd);
+    const req = this.admin
+      ? this.clients.updateAdminAgent(this.publicKey!, fd)
+      : this.isEdit
+        ? this.chatbotService.updateChatbot(this.publicKey!, fd)
+        : this.chatbotService.saveChatbot(fd);
 
     req.subscribe({
-      next: () => {
+      next: (res) => {
         this.saving.set(false);
+        const owner = this.owner();
+        if (this.admin && owner && res?.data) this.clients.patchCachedChatbot(owner.id, res.data);
         this.saved.set(true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
@@ -534,7 +549,14 @@ export class Wizard implements OnInit {
   }
 
   goToMyAgents(): void {
-    this.router.navigate(['/agents/my-agents']);
+    this.router.navigate(this.backLink());
+  }
+
+  /** A dónde vuelve: la ficha del cliente (admin) o "Mis agentes". */
+  backLink(): any[] {
+    const owner = this.owner();
+    if (this.admin) return owner ? ['/clients/view-single-client', owner.id] : ['/clients/view-clients'];
+    return ['/agents/my-agents'];
   }
 }
 

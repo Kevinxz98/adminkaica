@@ -344,6 +344,31 @@ export class ClientsService {
       return this.http.get<any>(`${this.apiUrl}/agent/statistics/${public_key}/seven-days`, { headers });
     }
 
+  // ==================== Agentes de los clientes (admin) ====================
+
+  /** Agente de cualquier cliente, con `owner` (id, name, email). */
+  getAdminAgent(public_key: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/agents/${public_key}`, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
+  /** Guarda cambios como administrador; el backend lo anota en logs-admin. */
+  updateAdminAgent(public_key: string, formData: FormData): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/agents/${public_key}/update`, formData, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
+  /** Actualiza el agente en la lista en memoria, para que la ficha del cliente no muestre datos viejos. */
+  patchCachedChatbot(userId: number, chatbot: Partial<Chatbot> & { public_key: string }): void {
+    const user = this.allUsers.find((u) => u.id === userId) as UserDetails | undefined;
+    const list = user?.chatbots;
+    if (!list) return;
+    const i = list.findIndex((c) => c.public_key === chatbot.public_key);
+    if (i >= 0) list[i] = { ...list[i], ...chatbot };
+  }
+
   // Refrescar datos desde backend
   refreshUsers(): Observable<User[]> {
     return this.loadAllUsers(true);

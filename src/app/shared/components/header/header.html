@@ -318,7 +318,7 @@
           </div>
           } } @else {
           <div class="spinner-grow text-light-custom" role="status">
-            <span class="visually-hidden">Loading...</span>
+            <span class="visually-hidden">Cargando…</span>
           </div>
           }
         </a>
@@ -331,7 +331,7 @@
           <div class="p-3 bg-primary text-fixed-white">
             <div class="d-flex align-items-center justify-content-between">
               <p class="mb-0 fs-16">Perfil</p>
-              <a href="javascript:void(0);" class="text-fixed-white"
+              <a [routerLink]="['/pages/profile-settings']" class="text-fixed-white" title="Editar perfil" aria-label="Editar perfil"
                 ><i class="ti ti-settings-cog"></i
               ></a>
             </div>
@@ -364,15 +364,14 @@
                   <a
                     class="dropdown-item d-flex align-items-center"
                     [routerLink]="['/pages/profile']"
-                    ><i class="ti ti-user-circle me-2 fs-18"></i>View Profile</a
+                    ><i class="ti ti-user-circle me-2 fs-18"></i>Ver perfil</a
                   >
                 </li>
                 <li>
                   <a
                     class="dropdown-item d-flex align-items-center"
-                    [routerLink]="['/applications/email/mail-settings']"
-                    ><i class="ti ti-settings-cog me-2 fs-18"></i>Account
-                    Settings</a
+                    [routerLink]="['/pages/profile-settings']"
+                    ><i class="ti ti-settings-cog me-2 fs-18"></i>Editar perfil</a
                   >
                 </li>
               </ul>
@@ -383,21 +382,21 @@
                   <a
                     class="dropdown-item d-flex align-items-center"
                     href="javascript:void(0);"
-                    ><i class="ti ti-lifebuoy me-2 fs-18"></i>Support</a
+                    ><i class="ti ti-lifebuoy me-2 fs-18"></i>Soporte</a
                   >
                 </li>
                 <li>
                   <a
                     class="dropdown-item d-flex align-items-center"
                     href="javascript:void(0);"
-                    ><i class="ti ti-bolt me-2 fs-18"></i>Activity Log</a
+                    ><i class="ti ti-bolt me-2 fs-18"></i>Registro de actividad</a
                   >
                 </li>
                 <li>
                   <a
                     class="dropdown-item d-flex align-items-center"
                     href="javascript:void(0);"
-                    ><i class="ti ti-calendar me-2 fs-18"></i>Events</a
+                    ><i class="ti ti-calendar me-2 fs-18"></i>Eventos</a
                   >
                 </li>
               </ul>
@@ -405,8 +404,9 @@
             <li>
               <a
                 class="dropdown-item d-flex align-items-center"
+                href="javascript:void(0);"
                 (click)="logout()"
-                ><i class="ti ti-logout me-2 fs-18"></i>Log Out</a
+                ><i class="ti ti-logout me-2 fs-18"></i>Cerrar sesión</a
               >
             </li>
           </ul>

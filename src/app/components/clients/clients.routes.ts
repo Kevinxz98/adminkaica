@@ -14,6 +14,12 @@ const routes: Routes = [
         loadComponent: () => import('./view-single-client/view-single-client').then((m) => m.ViewSingleClient),
       },
       {
+        // Mismo formulario que usa el cliente, en modo administrador.
+        path: 'clients/agents/edit/:public_key',
+        data: { admin: true },
+        loadComponent: () => import('../agents/wizard/wizard').then((m) => m.Wizard),
+      },
+      {
         path: 'clients/agents/view-agent/:public_key/statistics',
         loadComponent: () => import('./agents/view-agent/view-agent').then((m) => m.ViewAgent),
       },

@@ -7,6 +7,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
+import { resendError } from '../../../shared/resend-error';
 
 @Component({
   selector: 'app-view-single-client',
@@ -24,6 +25,8 @@ export class ViewSingleClient implements OnInit, OnDestroy {
   showAsCards = false;
   /** Clave del agente cuyo estado se está guardando. */
   busyAgent: string | null = null;
+  sendingReset = false;
+  sendingVerification = false;
   
 
   constructor(
@@ -208,11 +211,64 @@ export class ViewSingleClient implements OnInit, OnDestroy {
 
   // Métodos de acción (simulados)
   sendVerificationEmail(): void {
-    alert('Email de verificación enviado');
+    const user = this.user;
+    if (!user || user.email_verified_at || this.sendingVerification) return;
+    this.sendingVerification = true;
+    this.clientsService.sendVerification(user.id).subscribe({
+      next: (res) => {
+        this.sendingVerification = false;
+        this.toastr.success(`Enviamos el enlace de confirmación a ${res.email}.`);
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.sendingVerification = false;
+        if (err?.status === 409) {
+          user.email_verified_at = err.error?.email_verified_at ?? new Date().toISOString();
+          this.toastr.info('El cliente ya había confirmado su correo.');
+        } else {
+          this.toastr.error(this.mailError(err));
+        }
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   resetPassword(): void {
-    alert('Instrucciones para resetear contraseña enviadas');
+    const user = this.user;
+    if (!user || this.sendingReset) return;
+
+    Swal.fire({
+      title: '¿Enviar enlace para cambiar la contraseña?',
+      // `text` no interpreta HTML: el nombre y el correo los escribe el cliente.
+      text: `${user.name} recibirá en ${user.email} un enlace que vence en 60 minutos. Su contraseña actual sigue funcionando hasta que cree una nueva.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, enviar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+    }).then(({ isConfirmed }) => {
+      if (!isConfirmed) return;
+      this.sendingReset = true;
+      this.cdr.markForCheck();
+      this.clientsService.sendPasswordReset(user.id).subscribe({
+        next: (res) => {
+          this.sendingReset = false;
+          this.toastr.success(`Enviamos el enlace a ${res.email}.`);
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          this.sendingReset = false;
+          this.toastr.error(this.mailError(err));
+          this.cdr.markForCheck();
+        },
+      });
+    });
+  }
+
+  private mailError(err: any): string {
+    if (err?.status === 403) return 'Tu cuenta no tiene permiso para hacer esto.';
+    if (err?.status === 404) return 'Este cliente ya no existe.';
+    return resendError(err);
   }
 
   impersonateUser(): void {

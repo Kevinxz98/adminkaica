@@ -108,6 +108,45 @@ export class Auth {
       .pipe(tap((user) => this.currentUserSubject.next(user)));
   }
 
+  // ==================== CONFIRMACIÓN DEL CORREO ====================
+
+  /** Confirma el correo con los datos del enlace recibido. */
+  verifyEmail(data: { id: string; expires: string; signature: string }): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/verify-email`, data, { headers: { Accept: 'application/json' } }).pipe(
+      tap((res) => this.setEmailVerified(res?.email_verified_at, res?.user_id))
+    );
+  }
+
+  /** Pide otro enlace para el usuario con sesión. */
+  resendVerification(): Observable<{ email: string }> {
+    return this.http
+      .post<{ email: string }>(`${this.apiUrl}/verify-email/resend`, {}, { headers: { Accept: 'application/json' } })
+      .pipe(tap({ error: (err) => err?.status === 409 && this.setEmailVerified(err.error?.email_verified_at) }));
+  }
+
+  // ==================== CONTRASEÑA OLVIDADA ====================
+
+  /** La respuesta es la misma exista o no la cuenta. */
+  forgotPassword(email: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/forgot-password`, { email }, { headers: { Accept: 'application/json' } });
+  }
+
+  /** Guarda la contraseña nueva. El backend cierra todas las sesiones, así que aquí también. */
+  resetPassword(data: { id: string; token: string; password: string; password_confirmation: string }): Observable<any> {
+    return this.http
+      .post(`${this.apiUrl}/reset-password`, data, { headers: { Accept: 'application/json' } })
+      .pipe(tap(() => this.clearSession()));
+  }
+
+  private setEmailVerified(date: string | undefined, userId?: number): void {
+    const current = this.getCurrentUser();
+    const user = current?.user ?? current;
+    // El enlace puede ser de otra cuenta distinta a la que tiene la sesión abierta.
+    if (!user || !date || (userId && user.id !== userId)) return;
+    const updated = { ...user, email_verified_at: date };
+    this.currentUserSubject.next(current.user ? { ...current, user: updated } : updated);
+  }
+
   getCurrentUser() {
     return this.currentUserSubject.getValue();
   }

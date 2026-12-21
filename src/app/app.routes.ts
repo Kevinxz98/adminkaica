@@ -21,6 +21,21 @@ export const routes: Routes = [
     loadComponent: () =>
       import('../app/authentication/register-page/register-page').then((m) => m.RegisterPage),
   },
+  {
+    path: 'auth/forgot-password',
+    loadComponent: () =>
+      import('../app/authentication/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+  },
+  {
+    // Enlace del correo para crear una contraseña nueva: con o sin sesión.
+    path: 'auth/reset-password',
+    loadComponent: () => import('../app/authentication/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
+  {
+    // Enlace del correo de confirmación: con o sin sesión.
+    path: 'auth/verify-email',
+    loadComponent: () => import('../app/authentication/verify-email/verify-email').then((m) => m.VerifyEmail),
+  },
   { path: '', component: FullLayout, children: Full_Content_Routes, canActivate: [authGuard] },
   { path: '', component: AuthenticationLayout, children: Authentication_ROUTES },
   {

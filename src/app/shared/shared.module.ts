@@ -22,6 +22,7 @@ import { FullLayout } from './layouts/full-layout/full-layout';
 import { SvgReplaceDirective } from './directives/svgReplace.directive';
 import { AuthenticationLayout } from './layouts/authentication-layout/authentication-layout';
 import { FullscreenDirective } from './directives/fullscreen.directive';
+import { VerifyEmailBanner } from './components/verify-email-banner/verify-email-banner';
 import { MaterialModuleModule } from "../materialModule/material-module/material-module.module";
 
 @NgModule({
@@ -48,7 +49,8 @@ import { MaterialModuleModule } from "../materialModule/material-module/material
     OverlayscrollbarsModule,
     NgbNavModule,
     ColorPickerDirective,
-    MaterialModuleModule
+    MaterialModuleModule,
+    VerifyEmailBanner
 ],
     exports: [
         CommonModule,

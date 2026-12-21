@@ -1,0 +1,56 @@
+<div class="authentication-basic-background">
+  <img src="./assets/images/media/backgrounds/9.png" alt="" />
+</div>
+<div class="container">
+  <div class="row justify-content-center align-items-center authentication authentication-basic h-100">
+    <div class="col-xxl-4 col-xl-5 col-lg-6 col-md-8 col-12">
+      <div class="card custom-card border-0 my-4">
+        <div class="card-body p-4 p-sm-5 text-center" aria-live="polite">
+          <div class="mb-4 d-flex justify-content-center">
+            <img src="./assets/images/logos/kaica.png" alt="Kaica" class="desktop-dark" />
+          </div>
+
+          @switch (state()) {
+            @case ('loading') {
+              <span class="spinner-border text-primary mb-3" aria-hidden="true"></span>
+              <h4 class="fw-semibold mb-0">Confirmando tu correo…</h4>
+            }
+            @case ('done') {
+              <i class="ri-mail-check-line text-success d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">Tu correo está confirmado</h4>
+              <p class="text-muted mb-4">Ya puedes seguir usando Kaica.</p>
+              <a [routerLink]="loggedIn() ? '/dashboards' : '/auth/login'" class="btn btn-primary w-100">
+                {{ loggedIn() ? 'Ir al panel' : 'Iniciar sesión' }}
+              </a>
+            }
+            @case ('invalid') {
+              <i class="ri-mail-close-line text-warning d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">Este enlace ya no sirve</h4>
+              @if (loggedIn()) {
+                <p class="text-muted mb-4">Venció o está incompleto. Pide uno nuevo y ábrelo antes de 48 horas.</p>
+                <button type="button" class="btn btn-primary w-100 mb-2" (click)="resend()" [disabled]="sending()">
+                  @if (sending()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+                  {{ sending() ? 'Enviando…' : 'Enviar otro enlace' }}
+                </button>
+                <a routerLink="/dashboards" class="btn btn-light w-100">Ir al panel</a>
+              } @else {
+                <p class="text-muted mb-4">Venció o está incompleto. Inicia sesión para pedir uno nuevo.</p>
+                <a routerLink="/auth/login" class="btn btn-primary w-100">Iniciar sesión</a>
+              }
+            }
+            @case ('error') {
+              <i class="ri-wifi-off-line text-danger d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">No pudimos confirmar tu correo</h4>
+              <p class="text-muted mb-4">Revisa tu conexión e inténtalo de nuevo. El enlace sigue siendo válido.</p>
+              <button type="button" class="btn btn-primary w-100" (click)="verify()">Reintentar</button>
+            }
+          }
+
+          @if (notice(); as n) {
+            <p class="mt-3 mb-0 fs-13" [class.text-success]="n.ok" [class.text-danger]="!n.ok">{{ n.text }}</p>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

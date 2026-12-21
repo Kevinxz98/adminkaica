@@ -43,14 +43,16 @@ export class RegisterPage {
     this.registerForm = this.fb.group({
       name: ['', [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
       password_confirmation: ['', [Validators.required]],
     });
   }
 
   onSubmit() {
     if (this.registerForm.invalid) {
-      this.errorMessage = 'Por favor completa todos los campos.';
+      this.errorMessage = this.registerForm.get('password')?.hasError('minlength')
+        ? 'La contraseña debe tener al menos 8 caracteres.'
+        : 'Por favor completa todos los campos.';
       return;
     }
 
@@ -58,11 +60,11 @@ export class RegisterPage {
     this.errorMessage = '';
 
     this.authService.register(this.registerForm.value).subscribe({
-      next: (response) => {
-        console.log('Usuario registrado:', response);
+      next: (response: any) => {
         this.router.navigate(['/dashboards']); // redirige donde desees
-        this.toastr.success('login successful', 'Kaica', {
-            timeOut: 3000,
+        this.toastr.success(
+          response.verification_sent ? 'Creamos tu cuenta. Te enviamos un correo para confirmarla.' : 'Creamos tu cuenta.', 'Kaica', {
+            timeOut: 6000,
             positionClass: 'toast-top-right',
           });
       },

@@ -390,9 +390,9 @@ export class ClientsService {
   }
 
   /** Edita la cuenta de un cliente; el backend lo anota en logs-admin. */
-  updateClient(id: number, formData: FormData): Observable<{ success: boolean; changed: string[]; data: UserDetails }> {
+  updateClient(id: number, formData: FormData): Observable<{ success: boolean; changed: string[]; verification_sent: boolean | null; data: UserDetails }> {
     return this.http
-      .post<{ success: boolean; changed: string[]; data: UserDetails }>(`${this.apiUrl}/clients/${id}/update`, formData, {
+      .post<{ success: boolean; changed: string[]; verification_sent: boolean | null; data: UserDetails }>(`${this.apiUrl}/clients/${id}/update`, formData, {
         headers: new HttpHeaders({ Accept: 'application/json' }),
       })
       .pipe(
@@ -402,6 +402,20 @@ export class ClientsService {
           if (cached && res?.data) Object.assign(cached, res.data);
         })
       );
+  }
+
+  /** Le envía al cliente otro enlace para confirmar su correo; queda anotado en logs-admin. */
+  sendVerification(id: number): Observable<{ email: string }> {
+    return this.http.post<{ email: string }>(`${this.apiUrl}/clients/${id}/send-verification`, {}, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
+  /** Le envía al cliente un enlace para crear una contraseña nueva; queda anotado en logs-admin. */
+  sendPasswordReset(id: number): Observable<{ email: string }> {
+    return this.http.post<{ email: string }>(`${this.apiUrl}/clients/${id}/send-password-reset`, {}, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
   }
 
   /** Elimina al cliente con todos sus datos; el backend guarda una constancia privada. */

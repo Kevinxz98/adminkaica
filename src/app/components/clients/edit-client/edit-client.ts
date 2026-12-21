@@ -176,7 +176,15 @@ export class EditClient {
         this.saving.set(false);
         this.client.set(res.data);
         this.fill(res.data);
-        this.toastr.success('Guardamos los cambios del cliente.');
+        if (res.verification_sent === false) {
+          this.toastr.warning('Guardamos los cambios, pero no pudimos enviar el correo de confirmación. Reenvíalo desde la ficha.');
+        } else {
+          this.toastr.success(
+            res.verification_sent
+              ? `Guardamos los cambios y enviamos el enlace de confirmación a ${res.data.email}.`
+              : 'Guardamos los cambios del cliente.'
+          );
+        }
         this.router.navigate(this.backLink);
       },
       error: (err) => {

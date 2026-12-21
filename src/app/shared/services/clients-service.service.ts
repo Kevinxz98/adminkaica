@@ -28,10 +28,11 @@ export interface UserProfile {
   timezone: string;
   email_notifications: boolean;
   id: number;
-  phone_number: string;
+  phone_number: string | null;
+  age?: number | null;
   is_two_factor_enabled: boolean;
   profile_image: string;
-  bio: string;
+  bio: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -386,6 +387,40 @@ export class ClientsService {
     const i = list.findIndex((c) => c.public_key === chatbot.public_key);
     // La lista de clientes llama `Status` a lo que el agente guarda como `estadoActivacion`.
     if (i >= 0) list[i] = { ...list[i], ...chatbot, Status: chatbot.estadoActivacion ?? list[i].Status };
+  }
+
+  /** Edita la cuenta de un cliente; el backend lo anota en logs-admin. */
+  updateClient(id: number, formData: FormData): Observable<{ success: boolean; changed: string[]; data: UserDetails }> {
+    return this.http
+      .post<{ success: boolean; changed: string[]; data: UserDetails }>(`${this.apiUrl}/clients/${id}/update`, formData, {
+        headers: new HttpHeaders({ Accept: 'application/json' }),
+      })
+      .pipe(
+        tap((res) => {
+          // Se modifica el mismo objeto para que la lista y la ficha muestren los datos nuevos.
+          const cached = this.allUsers.find((u) => u.id === id);
+          if (cached && res?.data) Object.assign(cached, res.data);
+        })
+      );
+  }
+
+  /** Elimina al cliente con todos sus datos; el backend guarda una constancia privada. */
+  deleteClient(id: number, confirmEmail: string, reason: string): Observable<{ success: boolean; record_id: number }> {
+    const data = new FormData();
+    data.append('confirm_email', confirmEmail);
+    data.append('reason', reason);
+    return this.http
+      .post<{ success: boolean; record_id: number }>(`${this.apiUrl}/clients/${id}/delete`, data, {
+        headers: new HttpHeaders({ Accept: 'application/json' }),
+      })
+      .pipe(tap(() => this.forgetClient(id)));
+  }
+
+  /** Quita al cliente de la lista en memoria. */
+  forgetClient(id: number): void {
+    this.allUsers = this.allUsers.filter((u) => u.id !== id);
+    this.filteredUsersSubject.next(this.allUsers);
+    this.applyPagination(this.allUsers, 1, 10);
   }
 
   // Refrescar datos desde backend

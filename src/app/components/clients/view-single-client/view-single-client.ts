@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, takeUntil, switchMap } from 'rxjs';
+import { Subject, firstValueFrom, takeUntil } from 'rxjs';
 import { Chatbot, ClientsService, User, UserDetails } from '../../../shared/services/clients-service.service';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef } from '@angular/core';
@@ -58,6 +58,8 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     if (cachedUser) {
       this.user = cachedUser;
       this.isLoading = false;
+      // Sin esto, al pasar de un cliente a otro se seguía viendo el anterior.
+      this.cdr.markForCheck();
     } else {
       // Si no está en memoria, carga del backend
       this.clientsService.getUserDetails(this.userId)
@@ -82,7 +84,7 @@ export class ViewSingleClient implements OnInit, OnDestroy {
   }
 
   editUser(): void {
-    this.router.navigate(['/admin/clients', this.userId, 'edit']);
+    this.router.navigate(['/clients/edit-client', this.userId]);
   }
 
    getAvatarUrl(user: User): string {
@@ -96,9 +98,80 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     return './assets/images/media/icons/user-icon.png';
   }
 
-  deleteUser()
-  {
+  get isAdminAccount(): boolean {
+    return !!this.user?.roles?.some((r) => r.name === 'admin');
+  }
 
+  /** Borra la cuenta y todos sus datos. No se puede deshacer: pide escribir el correo y el motivo. */
+  deleteUser(): void {
+    const user = this.user;
+    if (!user || this.isAdminAccount) return;
+
+    // Los datos del cliente se ponen como texto, nunca como HTML.
+    const body = document.createElement('div');
+    body.className = 'text-start fs-14';
+    body.innerHTML = `
+      <p class="mb-2">Se borrarán su cuenta, sus agentes, todas las conversaciones y sus archivos. Sus agentes dejarán de responder. <strong>No se puede deshacer.</strong></p>
+      <p class="text-muted fs-13 mb-3">Guardaremos una constancia privada con sus datos de contacto, los agentes que tuvo y cuánto los usó, sin el contenido de las conversaciones.</p>
+      <label class="form-label" for="del-reason">Motivo</label>
+      <textarea id="del-reason" class="form-control mb-3" rows="2" maxlength="500" placeholder="Por ejemplo: el cliente pidió cerrar su cuenta"></textarea>
+      <label class="form-label" for="del-email">Para confirmar, escribe <strong class="text-break" data-email></strong></label>
+      <input id="del-email" type="text" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" />`;
+    body.querySelector('[data-email]')!.textContent = user.email;
+    const reason = body.querySelector<HTMLTextAreaElement>('#del-reason')!;
+    const email = body.querySelector<HTMLInputElement>('#del-email')!;
+
+    Swal.fire({
+      title: 'Eliminar cliente',
+      html: body,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Eliminar definitivamente',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      reverseButtons: true,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      allowEscapeKey: () => !Swal.isLoading(),
+      didOpen: () => reason.focus(),
+      preConfirm: async () => {
+        if (reason.value.trim().length < 5) {
+          Swal.showValidationMessage('Escribe el motivo (al menos 5 letras).');
+          return false;
+        }
+        if (email.value.trim().toLowerCase() !== user.email.toLowerCase()) {
+          Swal.showValidationMessage('El correo no coincide con el del cliente.');
+          return false;
+        }
+        try {
+          await firstValueFrom(this.clientsService.deleteClient(user.id, email.value.trim(), reason.value.trim()));
+          return true;
+        } catch (err) {
+          Swal.showValidationMessage(this.deleteError(err));
+          return false;
+        }
+      },
+    }).then(({ isConfirmed }) => {
+      if (!isConfirmed) return;
+      this.toastr.success('Eliminamos al cliente y guardamos la constancia.');
+      this.router.navigate(['/clients/view-clients']);
+    });
+  }
+
+  private deleteError(err: any): string {
+    const first = Object.values(err?.error?.errors ?? {})[0] as string[] | undefined;
+    if (first?.[0]) return first[0];
+    switch (err?.status) {
+      case 0:
+        return 'Se perdió la conexión. Recarga la lista para ver si se eliminó antes de intentarlo de nuevo.';
+      case 403:
+        // Distingue el aviso del backend (tu cuenta, un administrador) de la falta de permiso.
+        return /^No /.test(err?.error?.message ?? '') ? err.error.message : 'Tu cuenta no tiene permiso para eliminar clientes.';
+      case 404:
+        return 'Este cliente ya no existe. Recarga la lista.';
+      default:
+        return 'No pudimos eliminar al cliente. No se borró nada.';
+    }
   }
 
   getRoleBadgeClass(roles: any[]): string {

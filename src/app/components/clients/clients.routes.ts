@@ -14,6 +14,12 @@ const routes: Routes = [
         loadComponent: () => import('./view-single-client/view-single-client').then((m) => m.ViewSingleClient),
       },
       {
+        path: 'clients/edit-client/:id',
+        loadComponent: () => import('./edit-client/edit-client').then((m) => m.EditClient),
+        // Avisa si se sale con cambios sin guardar.
+        canDeactivate: [(c: { canLeave?: () => boolean }) => c?.canLeave?.() ?? true],
+      },
+      {
         // Mismo formulario que usa el cliente, en modo administrador.
         path: 'clients/agents/edit/:public_key',
         data: { admin: true },

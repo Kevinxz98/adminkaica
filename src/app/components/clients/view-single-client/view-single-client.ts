@@ -8,6 +8,7 @@ import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { resendError } from '../../../shared/resend-error';
+import { Auth } from '../../../shared/services/auth.service';
 
 @Component({
   selector: 'app-view-single-client',
@@ -26,6 +27,7 @@ export class ViewSingleClient implements OnInit, OnDestroy {
   /** Clave del agente cuyo estado se está guardando. */
   busyAgent: string | null = null;
   sendingReset = false;
+  impersonating = false;
   sendingVerification = false;
   
 
@@ -34,7 +36,8 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     private router: Router,
     private clientsService: ClientsService,
     private cdr: ChangeDetectorRef,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private auth: Auth
   ) {}
 
    ngOnInit(): void {
@@ -271,8 +274,48 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     return resendError(err);
   }
 
+  /** Entra al panel con la cuenta del cliente durante 60 minutos. Pide el motivo y queda registrado. */
   impersonateUser(): void {
-    alert('Suplantación de usuario iniciada');
+    const user = this.user;
+    if (!user || this.isAdminAccount || this.impersonating) return;
+
+    Swal.fire({
+      title: `¿Ver el panel como ${user.name}?`,
+      text: 'Entrarás a su cuenta durante 60 minutos y todo lo que hagas lo hará su cuenta. No podrás cambiar su contraseña. El motivo queda registrado.',
+      icon: 'warning',
+      input: 'textarea',
+      inputLabel: 'Motivo',
+      inputPlaceholder: 'Por ejemplo: revisar por qué su agente no responde',
+      inputAttributes: { maxlength: '500' },
+      showCancelButton: true,
+      confirmButtonText: 'Entrar a su cuenta',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      inputValidator: (value) => (value.trim().length < 5 ? 'Escribe el motivo (al menos 5 letras).' : null),
+      preConfirm: async (reason: string) => {
+        try {
+          return await firstValueFrom(this.clientsService.impersonate(user.id, reason.trim()));
+        } catch (err: any) {
+          const first = Object.values(err?.error?.errors ?? {})[0] as string[] | undefined;
+          Swal.showValidationMessage(
+            first?.[0] ??
+              (err?.status === 403
+                ? /^No /.test(err?.error?.message ?? '') ? err.error.message : 'Solo un administrador puede suplantar clientes.'
+                : err?.status === 404
+                  ? 'Este cliente ya no existe.'
+                  : 'No pudimos entrar a su cuenta. Inténtalo de nuevo.')
+          );
+          return false;
+        }
+      },
+    }).then(({ isConfirmed, value }) => {
+      if (!isConfirmed || !value?.token) return;
+      this.impersonating = true;
+      this.cdr.markForCheck();
+      this.auth.startImpersonation(value.token, `/clients/view-single-client/${user.id}`);
+    });
   }
 
    toggleChatbotView(): void {

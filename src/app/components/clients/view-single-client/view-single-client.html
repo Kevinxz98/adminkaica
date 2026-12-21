@@ -401,8 +401,9 @@
                     <button class="btn btn-outline-warning" (click)="resetPassword()" [disabled]="sendingReset">
                       <i class="ti ti-key"></i> {{ sendingReset ? 'Enviando…' : 'Resetear contraseña' }}
                     </button>
-                    <button class="btn btn-outline-info" (click)="impersonateUser()">
-                      <i class="ti ti-user-switch"></i> Suplantar usuario
+                    <button class="btn btn-outline-info" (click)="impersonateUser()" [disabled]="isAdminAccount || impersonating"
+                      [title]="isAdminAccount ? 'No se puede suplantar a un administrador' : ''">
+                      <i class="ti ti-user-switch"></i> {{ impersonating ? 'Entrando…' : 'Suplantar usuario' }}
                     </button>
                   </div>
                 </div>

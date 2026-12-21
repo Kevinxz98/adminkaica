@@ -1,12 +1,15 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, BehaviorSubject, tap } from 'rxjs';
+import { Observable, BehaviorSubject, catchError, switchMap, tap } from 'rxjs';
 import { of } from 'rxjs';
 
 import { API_URL } from '../api-url';
 /** Tiempo sin actividad tras el cual se cierra la sesión: 2 horas. */
 export const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 export const LAST_ACTIVITY_KEY = 'last_activity';
+/** Mientras un administrador suplanta a un cliente: su propio token y la página a la que vuelve. */
+export const IMPERSONATOR_KEY = 'impersonator_token';
+export const IMPERSONATION_RETURN_KEY = 'impersonation_return';
 
 interface RegisterData {
   name: string;
@@ -95,6 +98,18 @@ export class Auth {
 
   logout(): Observable<any> {
     this.sessionChecked = false;
+    if (this.isImpersonating()) {
+      // Cerrar sesión durante una suplantación cierra las dos: la del cliente y la del administrador.
+      return this.http.post(`${this.apiUrl}/impersonation/stop`, {}).pipe(
+        catchError(() => of(null)),
+        switchMap(() => {
+          localStorage.setItem(this.tokenKey, localStorage.getItem(IMPERSONATOR_KEY) ?? '');
+          localStorage.removeItem(IMPERSONATOR_KEY);
+          localStorage.removeItem(IMPERSONATION_RETURN_KEY);
+          return this.logout();
+        })
+      );
+    }
     const headers = this.getAuthHeaders();
     return this.http.post(`${this.apiUrl}/logout`, {}, { headers }).pipe(
       tap(() => this.clearSession())
@@ -136,6 +151,27 @@ export class Auth {
     return this.http
       .post(`${this.apiUrl}/reset-password`, data, { headers: { Accept: 'application/json' } })
       .pipe(tap(() => this.clearSession()));
+  }
+
+  // ==================== SUPLANTACIÓN ====================
+
+  isImpersonating(): boolean {
+    return !!localStorage.getItem(IMPERSONATOR_KEY);
+  }
+
+  /** Entra a la cuenta de un cliente. Recarga la página para no arrastrar datos del administrador. */
+  startImpersonation(token: string, returnUrl: string): void {
+    localStorage.setItem(IMPERSONATOR_KEY, localStorage.getItem(this.tokenKey) ?? '');
+    localStorage.setItem(IMPERSONATION_RETURN_KEY, returnUrl);
+    localStorage.setItem(this.tokenKey, token);
+    this.touchActivity();
+    location.assign('/dashboards');
+  }
+
+  /** Vuelve a la cuenta del administrador; el token temporal se anula aunque falle la red. */
+  stopImpersonation(): void {
+    const done = () => restoreImpersonator();
+    this.http.post(`${this.apiUrl}/impersonation/stop`, {}).subscribe({ next: done, error: done });
   }
 
   private setEmailVerified(date: string | undefined, userId?: number): void {
@@ -226,4 +262,19 @@ export class Auth {
     };
   }
 
+}
+
+/**
+ * Devuelve la sesión al administrador que suplantaba y lo lleva a la ficha del cliente.
+ * Fuera del servicio para que el interceptor la use cuando el token temporal vence.
+ */
+export function restoreImpersonator(): void {
+  const admin = localStorage.getItem(IMPERSONATOR_KEY);
+  if (!admin) return;
+  const back = localStorage.getItem(IMPERSONATION_RETURN_KEY) || '/clients/view-clients';
+  localStorage.setItem('auth_token', admin);
+  localStorage.setItem(LAST_ACTIVITY_KEY, Date.now().toString());
+  localStorage.removeItem(IMPERSONATOR_KEY);
+  localStorage.removeItem(IMPERSONATION_RETURN_KEY);
+  location.assign(back);
 }

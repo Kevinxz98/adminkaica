@@ -418,6 +418,13 @@ export class ClientsService {
     });
   }
 
+  /** Token temporal (60 minutos) para ver el panel con la cuenta del cliente. */
+  impersonate(id: number, reason: string): Observable<{ token: string; expires_in_minutes: number }> {
+    return this.http.post<{ token: string; expires_in_minutes: number }>(`${this.apiUrl}/clients/${id}/impersonate`, { reason }, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
   /** Elimina al cliente con todos sus datos; el backend guarda una constancia privada. */
   deleteClient(id: number, confirmEmail: string, reason: string): Observable<{ success: boolean; record_id: number }> {
     const data = new FormData();

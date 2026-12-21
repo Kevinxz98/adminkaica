@@ -36,6 +36,8 @@ export class VerifyEmailBanner {
 
   pendingEmail = computed(() => {
     // Al recargar llega { user, roles }; al iniciar sesión, el usuario directamente.
+    // Mientras un administrador ve la cuenta, el aviso no es para él.
+    if (this.auth.isImpersonating()) return null;
     const user = this.current()?.user ?? this.current();
     return user?.email && !user.email_verified_at ? (user.email as string) : null;
   });

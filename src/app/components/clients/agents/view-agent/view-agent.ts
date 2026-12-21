@@ -16,6 +16,7 @@ import { ClientsService } from '../../../../shared/services/clients-service.serv
 import { ChatbotConversations } from '../../../../components/agents/chatbot-conversations/chatbot-conversations';
 
 
+import { AgentErrors } from '../agent-errors/agent-errors';
 import { BACKEND_URL } from '../../../../shared/api-url';
 import { WIDGET_SRC } from '../../../../shared/kaica-widget';
 interface WidgetData {
@@ -66,7 +67,8 @@ interface Chatbot {
     SpkAgentDetailsCardSkeleton,
     ChartAgent,
     ShowcodeCard,
-    ChatbotConversations
+    ChatbotConversations,
+    AgentErrors
   ],
   templateUrl: './view-agent.html',
   styleUrl: './view-agent.scss',
@@ -95,6 +97,7 @@ export class ViewAgent implements OnInit{
   userName = '';
   isLoading = true;
   chatbotId!: number;
+  publicKey = '';
 
   constructor(
     private statisticsService: StatisticsService,
@@ -107,6 +110,7 @@ export class ViewAgent implements OnInit{
 
   ngOnInit(): void {
     const publicKey = this.route.snapshot.paramMap.get('public_key')!;
+    this.publicKey = publicKey;
     this.loadBasicStats(publicKey);
     this.loadSevenDaysStats(publicKey);
   }

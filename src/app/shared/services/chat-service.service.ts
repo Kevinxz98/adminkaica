@@ -18,6 +18,8 @@ export interface ChatSession {
   last_message: string;
   last_message_time: string;
   message_count: number;
+  /** Respuestas fallidas dentro de la conversación. */
+  error_count?: number;
   created_at: string;
   source: string;
   ip: string;
@@ -37,6 +39,10 @@ export interface ChatMessage {
   time: string;
   date: string;
   type: string;
+  /** 'message', 'error' (el agente falló) o 'chatbot_disabled' (agente desactivado). */
+  event_type?: string;
+  /** Detalle técnico: el backend solo lo envía a administradores. */
+  error?: { message: string; type: string | null };
 }
 
 

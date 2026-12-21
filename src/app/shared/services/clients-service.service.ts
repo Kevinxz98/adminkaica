@@ -104,6 +104,8 @@ export interface Chatbot {
   color?: string;
   public_key: string;
   Status: string;
+  /** El cliente lo eliminó: ya no se puede editar ni activar. */
+  eliminado?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -330,11 +332,11 @@ export class ClientsService {
     return this.http.get<any>(`${this.apiUrl}/agent/statistics/${public_key}/basic-stats`, { headers });
   }
 
-  getStatisticsData(): Observable<any> {
+  getStatisticsData(public_key: string): Observable<any> {
     const headers = new HttpHeaders({
       Accept: 'application/json',
     });
-    return this.http.get<any>(`${this.apiUrl}/agent/statistics`, { headers });
+    return this.http.get<any>(`${this.apiUrl}/agent/statistics/${public_key}`, { headers });
   }
 
   getSevenDaysStats(public_key: string): Observable<any> {
@@ -360,13 +362,30 @@ export class ClientsService {
     });
   }
 
+  /** Errores recientes del agente de un cliente, con su detalle técnico. */
+  getAgentErrors(public_key: string): Observable<AgentErrorsResponse> {
+    return this.http.get<AgentErrorsResponse>(`${this.apiUrl}/agents/${public_key}/errors`, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
+  /** Activa o desactiva el agente de un cliente; queda anotado en logs-admin. */
+  setAdminAgentStatus(public_key: string, estadoActivacion: 'Activo' | 'Inactivo'): Observable<any> {
+    const data = new FormData();
+    data.append('estadoActivacion', estadoActivacion);
+    return this.http.post<any>(`${this.apiUrl}/agents/${public_key}/status`, data, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
   /** Actualiza el agente en la lista en memoria, para que la ficha del cliente no muestre datos viejos. */
-  patchCachedChatbot(userId: number, chatbot: Partial<Chatbot> & { public_key: string }): void {
+  patchCachedChatbot(userId: number, chatbot: Partial<Chatbot> & { public_key: string; estadoActivacion?: string }): void {
     const user = this.allUsers.find((u) => u.id === userId) as UserDetails | undefined;
     const list = user?.chatbots;
     if (!list) return;
     const i = list.findIndex((c) => c.public_key === chatbot.public_key);
-    if (i >= 0) list[i] = { ...list[i], ...chatbot };
+    // La lista de clientes llama `Status` a lo que el agente guarda como `estadoActivacion`.
+    if (i >= 0) list[i] = { ...list[i], ...chatbot, Status: chatbot.estadoActivacion ?? list[i].Status };
   }
 
   // Refrescar datos desde backend
@@ -388,6 +407,23 @@ export class ClientsService {
         })
       );
   }
+}
+
+export interface AgentErrorLog {
+  id: number;
+  created_at: string | null;
+  session_id: string | null;
+  source: string | null;
+  /** Lo que escribió el visitante cuando falló. */
+  input: string | null;
+  error: { message: string; type: string | null; stack: string | null };
+}
+
+export interface AgentErrorsResponse {
+  success: boolean;
+  total: number;
+  last_7_days: number;
+  errors: AgentErrorLog[];
 }
 
 // Nueva interfaz para paginación en frontend

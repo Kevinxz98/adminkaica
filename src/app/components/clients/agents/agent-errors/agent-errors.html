@@ -1,0 +1,58 @@
+<div class="card custom-card">
+  <div class="card-header ae-header">
+    <div>
+      <div class="card-title">Errores recientes</div>
+      <p class="ae-sub">
+        @if (loading()) { Cargando… }
+        @else if (failed()) { No disponible }
+        @else if (total()) { {{ lastWeek() }} en los últimos 7 días · {{ total() }} en total }
+        @else { Fallos del agente al responder }
+      </p>
+    </div>
+    <button type="button" class="btn btn-icon btn-sm btn-light" (click)="load()" [disabled]="loading()" aria-label="Actualizar errores" title="Actualizar">
+      <i class="ri-refresh-line"></i>
+    </button>
+  </div>
+
+  <div class="ae-body">
+    @if (loading()) {
+      @for (i of [1, 2, 3]; track i) { <span class="ae-sk"></span> }
+    } @else if (failed()) {
+      <div class="ae-state">
+        <i class="ri-wifi-off-line"></i>
+        <p>No pudimos cargar los errores.</p>
+        <button type="button" class="btn btn-sm btn-primary-light" (click)="load()">Reintentar</button>
+      </div>
+    } @else if (!errors().length) {
+      <div class="ae-state">
+        <i class="ri-checkbox-circle-line ok"></i>
+        <p>Este agente no tiene errores registrados.</p>
+      </div>
+    } @else {
+      @for (e of errors(); track e.id) {
+        <details class="ae-item">
+          <summary>
+            <i class="ri-error-warning-line ae-icon"></i>
+            <span class="ae-main">
+              <span class="ae-message">{{ e.error.message }}</span>
+              <span class="ae-input">Visitante: {{ e.input || 'sin mensaje' }}</span>
+            </span>
+            <span class="ae-date">{{ date(e.created_at) }}</span>
+            <i class="ri-arrow-down-s-line ae-arrow"></i>
+          </summary>
+          <dl class="ae-detail">
+            <div><dt>Mensaje del visitante</dt><dd>{{ e.input || 'No disponible' }}</dd></div>
+            <div><dt>Error</dt><dd>{{ e.error.message }}</dd></div>
+            <div><dt>Tipo</dt><dd>{{ e.error.type || 'No disponible' }}</dd></div>
+            <div><dt>Página de origen</dt><dd>{{ e.source || 'No disponible' }}</dd></div>
+            <div><dt>ID de sesión</dt><dd>{{ e.session_id || 'No disponible' }}</dd></div>
+            @if (e.error.stack) { <div><dt>Traza técnica</dt><dd><pre>{{ e.error.stack }}</pre></dd></div> }
+          </dl>
+        </details>
+      }
+      @if (total() > errors().length) {
+        <p class="ae-more">Se muestran los {{ errors().length }} más recientes.</p>
+      }
+    }
+  </div>
+</div>

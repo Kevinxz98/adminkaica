@@ -16,6 +16,7 @@ interface Conversation {
   title: string;
   preview: string;
   count: number;
+  errors: number;
   startedAt: Date | null;
   endedAt: Date | null;
   source: string | null;
@@ -29,6 +30,9 @@ interface ThreadItem {
   sender?: 'user' | 'bot';
   html?: string;
   time?: string;
+  /** Respuesta que no es normal: fallo del agente o agente desactivado. */
+  state?: 'error' | 'blocked';
+  detail?: string;
 }
 
 const MOBILE_QUERY = '(max-width: 991.98px)';
@@ -88,10 +92,19 @@ export class ChatbotConversations implements OnChanges {
         sender: m.sender === 'bot' ? 'bot' : 'user',
         html: this.format(m.content ?? ''),
         time: (m.time ?? '').toLowerCase().replace(' ', '\u00a0'),
+        state: this.stateOf(m),
+        detail: m.error ? [m.error.type, m.error.message].filter(Boolean).join(': ') : undefined,
       });
     });
     return out;
   });
+
+  private stateOf(m: ChatMessage): ThreadItem['state'] {
+    if (m.sender !== 'bot') return undefined;
+    if (m.event_type === 'error') return 'error';
+    if (m.event_type === 'chatbot_disabled') return 'blocked';
+    return undefined;
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['chatbotId']) {
@@ -191,6 +204,7 @@ export class ChatbotConversations implements OnChanges {
       title: (c.title || '').trim() || 'Nueva conversación',
       preview: (c.last_message || '').trim(),
       count: Number(c.message_count) || 0,
+      errors: Number(c.error_count) || 0,
       startedAt: this.parse(c.created_at),
       endedAt: this.parse(c.last_message_time),
       source: c.source || null,

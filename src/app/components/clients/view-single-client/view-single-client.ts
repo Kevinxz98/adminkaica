@@ -1,10 +1,12 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, takeUntil, switchMap } from 'rxjs';
-import { ClientsService, User, UserDetails } from '../../../shared/services/clients-service.service';
+import { Chatbot, ClientsService, User, UserDetails } from '../../../shared/services/clients-service.service';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import Swal from 'sweetalert2';
 
 @Component({
   selector: 'app-view-single-client',
@@ -20,13 +22,16 @@ export class ViewSingleClient implements OnInit, OnDestroy {
   isLoading = false;
   error: string | null = null;
   showAsCards = false;
+  /** Clave del agente cuyo estado se está guardando. */
+  busyAgent: string | null = null;
   
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
     private clientsService: ClientsService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private toastr: ToastrService
   ) {}
 
    ngOnInit(): void {
@@ -167,41 +172,75 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     // Retorna blanco o negro según contraste
     return luminance > 0.5 ? '#000000' : '#FFFFFF';
   }
-  getChatbotStatusClass(status: string): string {
-    switch (status?.toLowerCase()) {
-      case 'activo':
+  getChatbotStatusClass(chatbot: Chatbot): string {
+    if (chatbot.eliminado) return 'badge bg-secondary-transparent';
+    switch (chatbot.Status) {
+      case 'Activo':
         return 'badge bg-success-transparent';
-      case 'inactivo':
-        return 'badge bg-danger-transparent';
-      case 'pendiente':
+      case 'Borrador':
         return 'badge bg-warning-transparent';
       default:
-        return 'badge bg-secondary-transparent';
+        return 'badge bg-danger-transparent';
     }
   }
 
-  getChatbotStatusText(status: string): string {
-    switch (status?.toLowerCase()) {
-      case 'activo':
-        return 'Activo';
-      case 'guardado':
-        return 'Inactivo';
-      case 'borrador':
-        return 'Pendiente';
-      default:
-        return 'Desconocido';
-    }
+  /** Mismos nombres que ve el cliente en "Mis agentes". */
+  getChatbotStatusText(chatbot: Chatbot): string {
+    if (chatbot.eliminado) return 'Eliminado';
+    return chatbot.Status === 'Activo' || chatbot.Status === 'Borrador' ? chatbot.Status : 'Inactivo';
   }
-   toggleChatbotStatus(chatbot: any): void {
-    const newStatus = chatbot.Status === 'Activo' ? 'Inactivo' : 'Activo';
-    const action = chatbot.Status === 'Activo' ? 'desactivar' : 'activar';
-    
-    if (confirm(`¿Estás seguro de ${action} el agente "${chatbot.nombre}"?`)) {
-      // Aquí implementarías la llamada al servicio
-      console.log(`Cambiando estado del chatbot ${chatbot.id} a ${newStatus}`);
-      
-      // Actualizar localmente
-      chatbot.Status = newStatus;
+
+  get activeAgents(): number {
+    return (this.user?.chatbots ?? []).filter((c) => c.Status === 'Activo' && !c.eliminado).length;
+  }
+
+  toggleChatbotStatus(chatbot: Chatbot): void {
+    if (this.busyAgent || chatbot.eliminado) return;
+    const activate = chatbot.Status !== 'Activo';
+    const owner = this.user?.name ?? 'el cliente';
+
+    Swal.fire({
+      title: activate ? `¿Activar a ${chatbot.nombre}?` : `¿Desactivar a ${chatbot.nombre}?`,
+      text: activate
+        ? `El agente de ${owner} volverá a responder.`
+        : `El agente de ${owner} dejará de responder hasta que se vuelva a activar. No se borra nada.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: activate ? 'Sí, activar' : 'Sí, desactivar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: activate ? '#16a34a' : '#f59e0b',
+      reverseButtons: true,
+    }).then(({ isConfirmed }) => {
+      if (!isConfirmed) return;
+      const status = activate ? 'Activo' : 'Inactivo';
+      this.busyAgent = chatbot.public_key;
+      this.cdr.markForCheck();
+      this.clientsService.setAdminAgentStatus(chatbot.public_key, status).subscribe({
+        next: () => {
+          chatbot.Status = status;
+          this.busyAgent = null;
+          this.toastr.success(activate ? `Activamos a ${chatbot.nombre}.` : `Desactivamos a ${chatbot.nombre}.`);
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          this.busyAgent = null;
+          this.toastr.error(this.statusError(err));
+          this.cdr.markForCheck();
+        },
+      });
+    });
+  }
+
+  private statusError(err: any): string {
+    switch (err?.status) {
+      case 0:
+        return 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+      case 403:
+        return 'Tu cuenta no tiene permiso para cambiar el estado de este agente.';
+      case 404:
+        return 'No encontramos este agente. Puede que el cliente lo haya eliminado.';
+      default:
+        return 'No pudimos cambiar el estado. Inténtalo de nuevo.';
     }
   }
 

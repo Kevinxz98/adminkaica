@@ -58,6 +58,9 @@
                 <span class="cv-item-preview">{{ c.preview || 'Sin respuesta' }}</span>
                 <span class="cv-item-meta">
                   <span><i class="ri-message-3-line"></i> {{ c.count }}</span>
+                  @if (c.errors) {
+                    <span class="cv-item-errors"><i class="ri-error-warning-line"></i> {{ c.errors }} {{ c.errors === 1 ? 'error' : 'errores' }}</span>
+                  }
                   @if (c.source) { <span class="text-truncate"><i class="ri-global-line"></i> {{ c.source }}</span> }
                 </span>
               </span>
@@ -118,10 +121,18 @@
               @if (item.kind === 'day') {
                 <div class="cv-day"><span>{{ item.label }}</span></div>
               } @else {
-                <div class="cv-msg" [class.from-bot]="item.sender === 'bot'" [class.from-user]="item.sender === 'user'">
+                <div class="cv-msg" [class.from-bot]="item.sender === 'bot'" [class.from-user]="item.sender === 'user'"
+                  [class.is-error]="item.state === 'error'" [class.is-blocked]="item.state === 'blocked'">
                   <div class="cv-bubble">
-                    <span class="cv-who">{{ item.sender === 'bot' ? agentName : 'Cliente' }}</span>
+                    @if (item.state === 'error') {
+                      <span class="cv-who"><i class="ri-error-warning-line"></i> Error del agente</span>
+                    } @else if (item.state === 'blocked') {
+                      <span class="cv-who"><i class="ri-forbid-line"></i> Agente no disponible</span>
+                    } @else {
+                      <span class="cv-who">{{ item.sender === 'bot' ? agentName : 'Cliente' }}</span>
+                    }
                     <div class="cv-text" [innerHTML]="item.html"></div>
+                    @if (item.detail) { <div class="cv-detail">{{ item.detail }}</div> }
                     <span class="cv-time">{{ item.time }}</span>
                   </div>
                 </div>

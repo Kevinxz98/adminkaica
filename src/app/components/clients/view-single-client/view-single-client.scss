@@ -268,3 +268,19 @@
     border: 1px solid rgba(108, 117, 125, 0.2);
   }
 }
+// Agente eliminado por el cliente o estado guardándose.
+.agent-card-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+// Las acciones quedan siempre a la vista aunque la tabla no quepa.
+.table-responsive .table {
+  th:last-child,
+  td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--custom-white);
+  }
+}

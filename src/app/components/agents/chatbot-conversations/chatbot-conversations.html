@@ -3,7 +3,7 @@
     <div>
       <div class="card-title">Conversaciones</div>
       <p class="cv-sub">
-        @if (loading()) { Cargando… } @else { {{ conversations().length }} {{ conversations().length === 1 ? 'conversación' : 'conversaciones' }} con tus clientes }
+        @if (loading()) { Cargando… } @else { {{ conversations().length }} {{ conversations().length === 1 ? 'conversación' : 'conversaciones' }} {{ admin ? 'con sus visitantes' : 'con tus clientes' }} }
       </p>
     </div>
     <button type="button" class="btn btn-icon btn-sm btn-light" (click)="load()" [disabled]="loading()" aria-label="Actualizar conversaciones" title="Actualizar">
@@ -38,7 +38,7 @@
           <div class="cv-state">
             <i class="ri-chat-smile-3-line"></i>
             <p class="fw-semibold mb-1">Aún no hay conversaciones</p>
-            <p class="fs-12">Cuando un cliente le escriba a tu agente, la conversación aparecerá aquí.</p>
+            <p class="fs-12">{{ admin ? 'Cuando un visitante le escriba al agente' : 'Cuando un cliente le escriba a tu agente' }}, la conversación aparecerá aquí.</p>
           </div>
         } @else if (!filtered().length) {
           <div class="cv-state">
@@ -129,7 +129,7 @@
                     } @else if (item.state === 'blocked') {
                       <span class="cv-who"><i class="ri-forbid-line"></i> Agente no disponible</span>
                     } @else {
-                      <span class="cv-who">{{ item.sender === 'bot' ? agentName : 'Cliente' }}</span>
+                      <span class="cv-who">{{ item.sender === 'bot' ? agentName : admin ? 'Visitante' : 'Cliente' }}</span>
                     }
                     <div class="cv-text" [innerHTML]="item.html"></div>
                     @if (item.detail) { <div class="cv-detail">{{ item.detail }}</div> }
@@ -140,12 +140,12 @@
             }
           }
         </div>
-        <div class="cv-readonly"><i class="ri-eye-line"></i> Solo lectura: así respondió tu agente.</div>
+        <div class="cv-readonly"><i class="ri-eye-line"></i> Solo lectura: así respondió {{ admin ? 'el' : 'tu' }} agente.</div>
       } @else if (!loading() && conversations().length) {
         <div class="cv-state cv-pick">
           <i class="ri-chat-3-line"></i>
           <p class="fw-semibold mb-1">Selecciona una conversación</p>
-          <p class="fs-12">Verás los mensajes entre tu cliente y el agente.</p>
+          <p class="fs-12">Verás los mensajes entre {{ admin ? 'el visitante' : 'tu cliente' }} y el agente.</p>
         </div>
       } @else {
         <div class="cv-state cv-pick"><i class="ri-chat-3-line"></i></div>

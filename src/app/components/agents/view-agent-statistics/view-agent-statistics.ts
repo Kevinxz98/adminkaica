@@ -7,9 +7,11 @@ import { ToastrService } from 'ngx-toastr';
 import { SharedModule } from '../../../shared/shared.module';
 import { StatisticsService } from '../../../shared/services/statistics-service.service';
 import { ChatbotService } from '../../../shared/services/chatbot-service.service';
+import { ClientsService } from '../../../shared/services/clients-service.service';
 import { BACKEND_URL } from '../../../shared/api-url';
 import { ChartAgent } from '../chart-agent/chart-agent';
 import { ChatbotConversations } from '../chatbot-conversations/chatbot-conversations';
+import { AgentErrors } from '../../clients/agents/agent-errors/agent-errors';
 import { firstError } from '../../services/service-form/service-form';
 import { embedSnippet } from '../../../shared/kaica-widget';
 
@@ -17,6 +19,7 @@ type Channel = 'web' | 'whatsapp' | 'voice';
 
 interface AgentInfo {
   id: number | null;
+  userId: number | null;
   publicKey: string;
   nombre: string;
   nombreEmpresa: string;
@@ -43,7 +46,7 @@ const CHANNELS: Record<Channel, { label: string; icon: string }> = {
 
 @Component({
   selector: 'app-view-agent-statistics',
-  imports: [SharedModule, RouterLink, DatePipe, ChartAgent, ChatbotConversations],
+  imports: [SharedModule, RouterLink, DatePipe, ChartAgent, ChatbotConversations, AgentErrors],
   templateUrl: './view-agent-statistics.html',
   styleUrl: './view-agent-statistics.scss',
 })
@@ -51,12 +54,33 @@ export class ViewAgentStatistics implements OnInit {
   private route = inject(ActivatedRoute);
   private statistics = inject(StatisticsService);
   private chatbots = inject(ChatbotService);
+  private clients = inject(ClientsService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
 
+  publicKey = '';
   readonly channels = CHANNELS;
 
-  publicKey = '';
+  /** Abierto desde clients/agents/view-agent: un administrador ve el agente de un cliente. */
+  readonly admin = !!this.route.snapshot.data['admin'];
+  private source = this.admin ? this.clients : this.statistics;
+  owner = signal<{ id: number; name: string; email: string } | null>(null);
+
+  /** A dónde vuelve: la ficha del cliente (admin) o "Mis agentes". */
+  backLink = computed<any[]>(() => {
+    if (!this.admin) return ['/agents/my-agents'];
+    const id = this.owner()?.id ?? this.agent()?.userId;
+    return id ? ['/clients/view-single-client', id] : ['/clients/view-clients'];
+  });
+  backLabel = computed(() => {
+    if (!this.admin) return 'Mis agentes';
+    return this.owner()?.name ?? (this.agent()?.userId ? 'Volver al cliente' : 'Clientes');
+  });
+  testLink = computed(() => [this.admin ? '/clients/agents/test' : '/agents/test-agent', this.publicKey]);
+  editLink = computed(() =>
+    this.admin ? ['/clients/agents/edit', this.publicKey] : ['/agents/my-agents', this.publicKey, 'edit']
+  );
+
   agent = signal<AgentInfo | null>(null);
   loading = signal(true);
   loadError = signal<{ title: string; text: string; retry: boolean } | null>(null);
@@ -103,7 +127,8 @@ export class ViewAgentStatistics implements OnInit {
   load(): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.statistics.getBasicStats(this.publicKey).subscribe({
+    if (this.admin) this.loadOwner();
+    this.source.getBasicStats(this.publicKey).subscribe({
       next: (res) => {
         this.agent.set(this.toAgent(res));
         this.loading.set(false);
@@ -113,13 +138,17 @@ export class ViewAgentStatistics implements OnInit {
         if (err?.status === 404) {
           this.loadError.set({
             title: 'No encontramos este agente',
-            text: 'Puede que lo hayas eliminado o que el enlace esté incompleto.',
+            text: this.admin
+              ? 'Puede que el cliente lo haya eliminado o que el enlace esté incompleto.'
+              : 'Puede que lo hayas eliminado o que el enlace esté incompleto.',
             retry: false,
           });
         } else if (err?.status === 401 || err?.status === 403) {
           this.loadError.set({
-            title: 'Este agente no pertenece a tu cuenta',
-            text: 'Solo puedes ver las estadísticas de tus propios agentes.',
+            title: this.admin ? 'No tienes permiso para ver este agente' : 'Este agente no pertenece a tu cuenta',
+            text: this.admin
+              ? 'Tu cuenta no puede consultar los agentes de los clientes.'
+              : 'Solo puedes ver las estadísticas de tus propios agentes.',
             retry: false,
           });
         } else {
@@ -134,10 +163,19 @@ export class ViewAgentStatistics implements OnInit {
     this.loadWeek();
   }
 
+  /** Dueño del agente. Si falla, la página se muestra igual, sin su nombre. */
+  private loadOwner(): void {
+    this.owner.set(null);
+    this.clients.getAdminAgent(this.publicKey).subscribe({
+      next: (res) => this.owner.set(res?.owner ?? null),
+      error: () => {},
+    });
+  }
+
   loadWeek(): void {
     this.weekLoading.set(true);
     this.weekError.set(false);
-    this.statistics.getSevenDaysStats(this.publicKey).subscribe({
+    this.source.getSevenDaysStats(this.publicKey).subscribe({
       next: (res) => {
         this.week.set(res);
         this.weekLoading.set(false);
@@ -154,6 +192,7 @@ export class ViewAgentStatistics implements OnInit {
     const channel: Channel = s.channel in CHANNELS ? s.channel : 'web';
     return {
       id: s.id ?? null,
+      userId: s.user_id ?? null,
       publicKey: this.publicKey,
       nombre: s.nombre || 'Agente',
       nombreEmpresa: s.nombreEmpresa ?? '',
@@ -214,7 +253,7 @@ export class ViewAgentStatistics implements OnInit {
     Swal.fire({
       title: activate ? `¿Activar a ${a.nombre}?` : `¿Desactivar a ${a.nombre}?`,
       text: activate
-        ? 'Empezará a responder a tus clientes.'
+        ? this.admin ? 'Empezará a responder a los visitantes del cliente.' : 'Empezará a responder a tus clientes.'
         : 'Dejará de responder hasta que lo vuelvas a activar. No se borra nada.',
       icon: 'question',
       showCancelButton: true,
@@ -227,9 +266,15 @@ export class ViewAgentStatistics implements OnInit {
       const newStatus = activate ? 'Activo' : 'Inactivo';
       const fd = new FormData();
       fd.append('estadoActivacion', newStatus);
+      const request$ = this.admin
+        ? this.clients.setAdminAgentStatus(a.publicKey, newStatus)
+        : this.chatbots.toggleAgentStatus(a.publicKey, fd);
       this.toggling.set(true);
-      this.chatbots.toggleAgentStatus(a.publicKey, fd).subscribe({
+      request$.subscribe({
         next: () => {
+          if (this.admin && a.userId) {
+            this.clients.patchCachedChatbot(a.userId, { public_key: a.publicKey, estadoActivacion: newStatus });
+          }
           this.agent.update((x) => (x ? { ...x, estadoActivacion: newStatus } : x));
           this.toggling.set(false);
           this.toastr.success(activate ? `Activamos a ${a.nombre}.` : `Desactivamos a ${a.nombre}.`);

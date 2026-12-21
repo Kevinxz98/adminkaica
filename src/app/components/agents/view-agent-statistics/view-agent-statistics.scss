@@ -91,6 +91,17 @@
   }
 }
 
+.st-owner {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+
+  a {
+    font-weight: 600;
+  }
+}
+
 .st-badges {
   display: flex;
   flex-wrap: wrap;

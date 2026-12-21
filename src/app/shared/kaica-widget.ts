@@ -25,15 +25,40 @@ function removeWidgetElements(): void {
   document.querySelectorAll('.chatbot-widget, #chat-toggle').forEach((el) => el.remove());
 }
 
-function injectScript(id: string, clientId: string): HTMLScriptElement {
-  document.getElementById(id)?.remove();
-  const script = document.createElement('script');
-  script.id = id;
-  script.src = WIDGET_SRC;
-  script.async = true;
-  script.dataset['client'] = clientId;
-  document.body.appendChild(script);
-  return script;
+function injectScript(id: string, clientId: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.id = id;
+    script.src = WIDGET_SRC;
+    script.async = true;
+    script.dataset['client'] = clientId;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('No se pudo cargar el widget'));
+    document.body.appendChild(script);
+  });
+}
+
+/** Última carga pedida y la cola que las ordena. */
+let lastRequest = 0;
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Deja un solo widget en la página. Un script que ya se está descargando no se puede
+ * cancelar, así que se espera a que termine y se quita lo que haya creado; si no,
+ * al cambiar rápido de página quedarían dos chats.
+ */
+function showWidget(id: string, clientId: string): Promise<void> {
+  const request = ++lastRequest;
+  removeWidgetElements();
+  const result = queue.then(() => {
+    if (request !== lastRequest) return; // ya se pidió otro
+    removeWidgetElements();
+    document.getElementById(TEST_SCRIPT_ID)?.remove();
+    document.getElementById(SUPPORT_SCRIPT_ID)?.remove();
+    return injectScript(id, clientId);
+  });
+  queue = result.catch(() => {});
+  return result;
 }
 
 /**
@@ -41,17 +66,10 @@ function injectScript(id: string, clientId: string): HTMLScriptElement {
  * Resuelve cuando el botón del agente ya está en la página.
  */
 export function mountTestWidget(publicKey: string): Promise<void> {
-  removeWidgetElements();
-  return new Promise((resolve, reject) => {
-    const script = injectScript(TEST_SCRIPT_ID, publicKey);
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('No se pudo cargar el widget'));
-  });
+  return showWidget(TEST_SCRIPT_ID, publicKey);
 }
 
 /** Quita el agente de prueba y vuelve a poner el chat de soporte de Kaica. */
 export function restoreSupportWidget(): void {
-  document.getElementById(TEST_SCRIPT_ID)?.remove();
-  removeWidgetElements();
-  injectScript(SUPPORT_SCRIPT_ID, SUPPORT_CLIENT);
+  showWidget(SUPPORT_SCRIPT_ID, SUPPORT_CLIENT).catch(() => {});
 }

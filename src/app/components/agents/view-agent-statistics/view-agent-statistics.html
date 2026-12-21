@@ -1,7 +1,7 @@
-<app-breadcrumb title="Mis agentes" [subtitle]="false" [active_item]="agent()?.nombre || 'Estadísticas'"></app-breadcrumb>
+<app-breadcrumb [title]="admin ? 'Clientes' : 'Mis agentes'" [subtitle]="false" [active_item]="agent()?.nombre || 'Estadísticas'"></app-breadcrumb>
 
 <div class="st">
-  <a routerLink="/agents/my-agents" class="st-back"><i class="ri-arrow-left-line"></i> Mis agentes</a>
+  <a [routerLink]="backLink()" class="st-back"><i class="ri-arrow-left-line"></i> {{ backLabel() }}</a>
 
   @if (loading()) {
     <div class="card custom-card st-hero st-skeleton">
@@ -25,7 +25,7 @@
           @if (e.retry) {
             <button type="button" class="btn btn-primary" (click)="load()"><i class="ri-refresh-line me-1"></i> Reintentar</button>
           }
-          <a routerLink="/agents/my-agents" class="btn btn-light">Volver a mis agentes</a>
+          <a [routerLink]="backLink()" class="btn btn-light">{{ admin ? 'Volver a los clientes' : 'Volver a mis agentes' }}</a>
         </div>
       </div>
     </div>
@@ -43,6 +43,11 @@
           <div class="st-sub">
             {{ a.nombreEmpresa }}@if (a.categoria) { <span class="sep">·</span>{{ a.categoria }} }
           </div>
+          @if (admin) {
+            @if (owner(); as o) {
+              <div class="st-owner"><i class="ri-user-line"></i> Cliente: <a [routerLink]="backLink()">{{ o.name }}</a>&ngsp;<span>({{ o.email }})</span></div>
+            }
+          }
           <div class="st-badges">
             <span class="st-status" [class]="status().cls"><span class="dot"></span>{{ status().label }}</span>
             <span class="st-chip"><i [class]="channels[a.channel].icon"></i> {{ channels[a.channel].label }}</span>
@@ -53,8 +58,8 @@
         </div>
 
         <div class="st-hero-actions">
-          <a class="btn btn-primary btn-wave" [routerLink]="['/agents/test-agent', a.publicKey]"><i class="ri-chat-3-line me-1"></i> Probar</a>
-          <a class="btn btn-light" [routerLink]="['/agents/my-agents', a.publicKey, 'edit']"><i class="ri-settings-3-line me-1"></i> Editar</a>
+          <a class="btn btn-primary btn-wave" [routerLink]="testLink()"><i class="ri-chat-3-line me-1"></i> Probar</a>
+          <a class="btn btn-light" [routerLink]="editLink()"><i class="ri-settings-3-line me-1"></i> Editar</a>
           <button type="button" class="btn" [class.btn-outline-warning]="isActive()" [class.btn-outline-success]="!isActive()"
             (click)="toggleStatus()" [disabled]="toggling()">
             @if (toggling()) {
@@ -69,7 +74,11 @@
       @if (!isActive()) {
         <div class="st-hero-note">
           <i class="ri-information-line"></i>
-          Este agente no está respondiendo a tus clientes. Actívalo cuando quieras que empiece a atender.
+          @if (admin) {
+            Este agente no está activo.
+          } @else {
+            Este agente no está respondiendo a tus clientes. Actívalo cuando quieras que empiece a atender.
+          }
         </div>
       }
     </div>
@@ -82,7 +91,7 @@
           <div class="min-w-0">
             <div class="st-kpi-label">Mensajes totales</div>
             <div class="st-kpi-value">{{ fmt(a.totalMessages) }}</div>
-            <div class="st-kpi-foot">Desde que lo contrataste</div>
+            <div class="st-kpi-foot">{{ admin ? 'Desde que se contrató' : 'Desde que lo contrataste' }}</div>
           </div>
         </div>
       </div>
@@ -173,13 +182,13 @@
             @case ('web') {
               <div class="card-header st-card-header">
                 <div>
-                  <div class="card-title">Instálalo en tu sitio web</div>
-                  <p class="st-card-sub">Un solo paso, sin programar</p>
+                  <div class="card-title">{{ admin ? 'Código de instalación' : 'Instálalo en tu sitio web' }}</div>
+                  <p class="st-card-sub">{{ admin ? 'Por si el cliente necesita ayuda' : 'Un solo paso, sin programar' }}</p>
                 </div>
               </div>
               <div class="card-body">
                 <p class="fs-13 mb-2">
-                  Copia este código y pégalo antes de <code>&lt;/body&gt;</code> en tu página
+                  {{ admin ? 'El cliente debe pegarlo' : 'Copia este código y pégalo' }} antes de <code>&lt;/body&gt;</code> en {{ admin ? 'su' : 'tu' }} página
                   @if (a.sitioWeb) { (<a [href]="siteHref(a.sitioWeb)" target="_blank" rel="noopener">{{ a.sitioWeb }}</a>) }.
                 </p>
                 <div class="st-code">
@@ -192,8 +201,8 @@
                 </div>
                 <ul class="st-steps">
                   <li><i class="ri-checkbox-circle-line"></i> Funciona en WordPress, Wix, Shopify y cualquier página.</li>
-                  <li><i class="ri-checkbox-circle-line"></i> El chat aparece en la esquina que elegiste al configurarlo.</li>
-                  @if (!isActive()) {
+                  <li><i class="ri-checkbox-circle-line"></i> El chat aparece en la esquina {{ admin ? 'elegida' : 'que elegiste' }} al configurarlo.</li>
+                  @if (!isActive() && !admin) {
                     <li class="text-warning"><i class="ri-error-warning-line"></i> Actívalo para que el chat responda.</li>
                   }
                 </ul>
@@ -213,7 +222,7 @@
                     <div class="fw-semibold">Conexión pendiente</div>
                     <div class="fs-12 text-muted">
                       @if (a.phone) { Número configurado: {{ a.phone }}. }
-                      Te avisaremos cuando el canal esté listo para recibir {{ a.channel === 'whatsapp' ? 'mensajes' : 'llamadas' }}.
+                      {{ admin ? 'El canal aún no está listo' : 'Te avisaremos cuando el canal esté listo' }} para recibir {{ a.channel === 'whatsapp' ? 'mensajes' : 'llamadas' }}.
                     </div>
                   </div>
                 </div>
@@ -232,10 +241,15 @@
       </div>
     </div>
 
+    <!-- ============ Errores (solo administrador) ============ -->
+    @if (admin) {
+      <div class="mt-4"><app-agent-errors [publicKey]="a.publicKey"></app-agent-errors></div>
+    }
+
     <!-- ============ Conversaciones ============ -->
     <div class="mt-4">
       @if (a.id) {
-        <app-chatbot-conversations [chatbotId]="a.id" [agentName]="a.nombre"></app-chatbot-conversations>
+        <app-chatbot-conversations [chatbotId]="a.id" [agentName]="a.nombre" [admin]="admin"></app-chatbot-conversations>
       }
     </div>
   }

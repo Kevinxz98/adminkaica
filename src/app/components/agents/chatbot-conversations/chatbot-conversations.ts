@@ -48,6 +48,8 @@ export class ChatbotConversations implements OnChanges {
   @Input({ required: true }) chatbotId!: number | null | undefined;
   /** Nombre que se muestra en las respuestas del agente. */
   @Input() agentName = 'Agente';
+  /** Un administrador mira el agente de un cliente: los textos no le hablan al dueño. */
+  @Input() admin = false;
 
   private chat = inject(ChatService);
   private scroller = viewChild<ElementRef<HTMLElement>>('scroller');

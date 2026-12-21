@@ -2,38 +2,57 @@
   <div class="ta-hero">
     <div class="ta-hero-icon"><i class="ri-chat-smile-3-line"></i></div>
     <div class="min-w-0 flex-fill">
-      <h1 class="ta-title">Prueba tu agente</h1>
-      <p class="ta-subtitle">Así lo verán tus clientes en tu sitio web. Escríbele como si fueras uno de ellos.</p>
+      @if (admin) {
+        <h1 class="ta-title">{{ agent() ? 'Prueba a ' + agent()!.nombre : 'Prueba el agente' }}</h1>
+        <p class="ta-subtitle">
+          @if (agent()?.owner; as o) { Agente de <b>{{ o.name }}</b> ({{ o.email }}). }
+          Así lo ven los visitantes en el sitio web.
+        </p>
+      } @else {
+        <h1 class="ta-title">Prueba tu agente</h1>
+        <p class="ta-subtitle">Así lo verán tus clientes en tu sitio web. Escríbele como si fueras uno de ellos.</p>
+      }
     </div>
-    <a id="btn-volver" class="btn btn-light ta-back" [routerLink]="['/agents/my-agents']">
-      <i class="ri-arrow-left-line me-1"></i>Volver a mis agentes
+    <a id="btn-volver" class="btn btn-light ta-back" [routerLink]="backLink()">
+      <i class="ri-arrow-left-line me-1"></i>{{ !admin ? 'Volver a mis agentes' : agent()?.owner ? 'Volver al cliente' : 'Volver a los clientes' }}
     </a>
   </div>
+
+  @if (admin && agent()?.estadoActivacion === 'Inactivo') {
+    <div class="alert alert-warning" role="alert">
+      <i class="ri-forbid-line me-1"></i><b>Este agente está desactivado.</b>
+      En el chat solo verás su mensaje de no disponible. Actívalo desde la ficha del cliente para que responda.
+    </div>
+  }
 
   <div class="card custom-card">
     <div class="card-body ta-body">
       @switch (status()) {
         @case ('loading') {
           <span class="spinner-border text-primary mb-3" role="status"></span>
-          <h6 class="fw-semibold mb-1">Cargando tu agente…</h6>
+          <h6 class="fw-semibold mb-1">{{ admin ? 'Cargando el agente…' : 'Cargando tu agente…' }}</h6>
           <p class="text-muted fs-13 mb-0">En unos segundos aparece el botón del chat abajo a la derecha.</p>
         }
         @case ('ready') {
           <span class="ta-state-icon is-ok"><i class="ri-checkbox-circle-line"></i></span>
-          <h6 class="fw-semibold mb-1">Tu agente está listo</h6>
+          <h6 class="fw-semibold mb-1">{{ admin ? 'El chat está listo' : 'Tu agente está listo' }}</h6>
           <p class="text-muted fs-13 mb-3">Abre el chat con el botón de abajo a la derecha o desde aquí.</p>
           <button type="button" class="btn btn-primary" (click)="openChat()">
             <i class="ri-chat-3-line me-1"></i>Abrir el chat
           </button>
           <ul class="ta-tips">
-            <li><i class="ri-lightbulb-line"></i>Haz las preguntas que te hacen tus clientes a diario.</li>
-            <li><i class="ri-bar-chart-2-line"></i>Estas conversaciones también aparecen en las estadísticas del agente.</li>
+            @if (admin) {
+              <li><i class="ri-bar-chart-2-line"></i>Lo que escribas queda en las conversaciones y estadísticas del cliente, y consume tokens de su agente.</li>
+            } @else {
+              <li><i class="ri-lightbulb-line"></i>Haz las preguntas que te hacen tus clientes a diario.</li>
+              <li><i class="ri-bar-chart-2-line"></i>Estas conversaciones también aparecen en las estadísticas del agente.</li>
+            }
           </ul>
         }
         @case ('error') {
           <span class="ta-state-icon is-error"><i class="ri-error-warning-line"></i></span>
-          <h6 class="fw-semibold mb-1">No pudimos cargar tu agente</h6>
-          <p class="text-muted fs-13 mb-3">Revisa tu conexión e inténtalo de nuevo.</p>
+          <h6 class="fw-semibold mb-1">{{ admin ? 'No pudimos cargar el agente' : 'No pudimos cargar tu agente' }}</h6>
+          <p class="text-muted fs-13 mb-3">{{ errorText() || 'Revisa tu conexión e inténtalo de nuevo.' }}</p>
           <button type="button" class="btn btn-primary btn-sm" (click)="load()">
             <i class="ri-refresh-line me-1"></i>Reintentar
           </button>

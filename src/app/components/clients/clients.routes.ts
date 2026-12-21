@@ -20,8 +20,17 @@ const routes: Routes = [
         loadComponent: () => import('../agents/wizard/wizard').then((m) => m.Wizard),
       },
       {
+        // Misma página de prueba que usa el cliente, en modo administrador.
+        path: 'clients/agents/test/:public_key',
+        data: { admin: true },
+        loadComponent: () => import('../agents/test-agent/test-agent').then((m) => m.TestAgent),
+      },
+      {
+        // Mismas estadísticas que ve el cliente, más los errores del agente.
         path: 'clients/agents/view-agent/:public_key/statistics',
-        loadComponent: () => import('./agents/view-agent/view-agent').then((m) => m.ViewAgent),
+        data: { admin: true },
+        loadComponent: () =>
+          import('../agents/view-agent-statistics/view-agent-statistics').then((m) => m.ViewAgentStatistics),
       },
     ],
   },

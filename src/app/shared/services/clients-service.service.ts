@@ -371,6 +371,19 @@ export class ClientsService {
   }
 
   /** Activa o desactiva el agente de un cliente; queda anotado en logs-admin. */
+  /** Elimina el agente como si lo borrara el cliente: deja de responder, pero se puede restaurar. */
+  deleteAdminAgent(public_key: string, reason: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/agents/${public_key}/delete`, { reason }, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
+  restoreAdminAgent(public_key: string): Observable<{ Status: string }> {
+    return this.http.post<{ Status: string }>(`${this.apiUrl}/agents/${public_key}/restore`, {}, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
   setAdminAgentStatus(public_key: string, estadoActivacion: 'Activo' | 'Inactivo'): Observable<any> {
     const data = new FormData();
     data.append('estadoActivacion', estadoActivacion);

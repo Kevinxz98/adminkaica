@@ -201,6 +201,19 @@
     color: #d9b720;
   }
 
+  // Eliminar va con borde para no confundirse con "Desactivar", que también es rojo.
+  .btn-delete {
+    background: transparent;
+    border: 1px solid #f3b4ae;
+    color: #d92d20;
+  }
+
+  .btn-restore {
+    background: transparent;
+    border: 1px solid #a7dfb9;
+    color: #14833b;
+  }
+
   .btn-toggle {
     &.btn-Activo {
       background: #ffecec;

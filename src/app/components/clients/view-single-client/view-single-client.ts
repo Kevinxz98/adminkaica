@@ -416,8 +416,92 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     }
   }
 
-  deleteChatbot(chatbot: any)
-  {
+  /** Elimina el agente con el motivo, que queda en logs-admin. Sus conversaciones no se borran. */
+  deleteChatbot(chatbot: Chatbot): void {
+    if (this.busyAgent || chatbot.eliminado) return;
+    const owner = this.user?.name ?? 'el cliente';
 
+    Swal.fire({
+      title: `¿Eliminar a ${chatbot.nombre}?`,
+      text: `El agente de ${owner} dejará de responder en su web y desaparecerá de "Mis agentes". Sus conversaciones y estadísticas se guardan, y puedes restaurarlo desde aquí.`,
+      icon: 'warning',
+      input: 'textarea',
+      inputLabel: 'Motivo',
+      inputPlaceholder: 'Por ejemplo: el cliente lo pidió por correo',
+      inputAttributes: { maxlength: '500' },
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#dc2626',
+      reverseButtons: true,
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      inputValidator: (value) => (value.trim().length < 5 ? 'Escribe el motivo (al menos 5 letras).' : null),
+      preConfirm: async (reason: string) => {
+        try {
+          return await firstValueFrom(this.clientsService.deleteAdminAgent(chatbot.public_key, reason.trim()));
+        } catch (err: any) {
+          const first = Object.values(err?.error?.errors ?? {})[0] as string[] | undefined;
+          Swal.showValidationMessage(first?.[0] ?? this.agentError(err, 'No pudimos eliminar el agente. Inténtalo de nuevo.'));
+          return false;
+        }
+      },
+    }).then(({ isConfirmed }) => {
+      if (!isConfirmed) return;
+      chatbot.eliminado = true;
+      this.toastr.success(`Eliminamos a ${chatbot.nombre}. Puedes restaurarlo cuando quieras.`);
+      this.cdr.markForCheck();
+    });
+  }
+
+  /** Devuelve un agente eliminado a "Mis agentes" del cliente, con el estado que tenía. */
+  restoreChatbot(chatbot: Chatbot): void {
+    if (this.busyAgent || !chatbot.eliminado) return;
+
+    Swal.fire({
+      title: `¿Restaurar a ${chatbot.nombre}?`,
+      text: chatbot.Status === 'Activo'
+        ? 'Volverá a "Mis agentes" del cliente y a responder en su web.'
+        : 'Volverá a "Mis agentes" del cliente, inactivo como estaba.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, restaurar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#16a34a',
+      reverseButtons: true,
+    }).then(({ isConfirmed }) => {
+      if (!isConfirmed) return;
+      this.busyAgent = chatbot.public_key;
+      this.cdr.markForCheck();
+      this.clientsService.restoreAdminAgent(chatbot.public_key).subscribe({
+        next: (res) => {
+          chatbot.eliminado = false;
+          if (res?.Status) chatbot.Status = res.Status;
+          this.busyAgent = null;
+          this.toastr.success(`Restauramos a ${chatbot.nombre}.`);
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          this.busyAgent = null;
+          this.toastr.error(this.agentError(err, 'No pudimos restaurar el agente. Inténtalo de nuevo.'));
+          this.cdr.markForCheck();
+        },
+      });
+    });
+  }
+
+  private agentError(err: any, fallback: string): string {
+    switch (err?.status) {
+      case 0:
+        return 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+      case 403:
+        return 'Tu cuenta no tiene permiso para hacer esto.';
+      case 404:
+        return err?.error?.message === 'Agente no encontrado'
+          ? 'Este agente ya no existe o ya estaba eliminado. Recarga la página.'
+          : err?.error?.message ?? 'No encontramos este agente.';
+      default:
+        return fallback;
+    }
   }
 }

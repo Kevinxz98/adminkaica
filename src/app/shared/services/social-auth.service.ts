@@ -50,8 +50,6 @@ export class SocialAuth {
 
     if (provider === 'google') {
       params.set('scope', 'openid email profile');
-      // Tras el "#" los datos no llegan al servidor: HostGator bloquea (406) la respuesta normal.
-      params.set('response_mode', 'fragment');
       location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
     } else {
       params.set('scope', 'read:user user:email');
@@ -61,6 +59,7 @@ export class SocialAuth {
 
   /** Lee la respuesta de la dirección y la borra de ella. Solo sirve una vez. */
   finish(provider: string | null): SocialReturn {
+    // En producción vuelven por bot.kaica.co, que los pone tras el "#": HostGator bloquea (406) la respuesta directa.
     const params = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search);
     const saved = sessionStorage.getItem(PENDING_KEY);
     sessionStorage.removeItem(PENDING_KEY);

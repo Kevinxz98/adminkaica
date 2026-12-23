@@ -1,0 +1,57 @@
+<form (ngSubmit)="send()">
+  <div class="modal-header">
+    <h5 class="modal-title" style="overflow-wrap: anywhere">
+      {{ target() ? 'Enviar aviso a ' + target()!.name : 'Enviar aviso a todos los clientes' }}
+    </h5>
+    <button type="button" class="btn-close" aria-label="Cerrar" (click)="modal.dismiss()" [disabled]="sending()"></button>
+  </div>
+
+  <div class="modal-body">
+    <div class="mb-3">
+      <label class="form-label" for="notify-title">Título</label>
+      <input id="notify-title" name="title" class="form-control" maxlength="120" autocomplete="off" ngbAutofocus
+        placeholder="Por ejemplo: Tu agente ya está listo" [ngModel]="title()" (ngModelChange)="title.set($event); edited()" />
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="notify-body">Mensaje</label>
+      <textarea id="notify-body" name="body" class="form-control" rows="4" maxlength="1000"
+        [ngModel]="body()" (ngModelChange)="body.set($event); edited()"></textarea>
+      <div class="form-text text-end">{{ body().length }} de 1000</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="notify-link">Página que se abre al pulsarlo</label>
+      <select id="notify-link" name="link" class="form-select" [ngModel]="link()" (ngModelChange)="link.set($event)">
+        @for (l of links; track l.value) {
+          <option [value]="l.value">{{ l.label }}</option>
+        }
+      </select>
+    </div>
+
+    @if (target(); as t) {
+      <div class="form-check">
+        <input id="notify-email" name="email" type="checkbox" class="form-check-input" [disabled]="!t.acceptsEmail"
+          [ngModel]="email()" (ngModelChange)="email.set($event)" />
+        <label class="form-check-label" for="notify-email">Enviarlo también por correo</label>
+        <div class="form-text mt-0" style="overflow-wrap: anywhere">
+          {{ t.acceptsEmail ? 'Llegará a ' + t.email + '.' : 'Este cliente apagó los correos en su perfil.' }}
+        </div>
+      </div>
+    } @else {
+      <p class="text-muted fs-13 mb-0">Aparecerá en la campanita de cada cliente. No se envía por correo.</p>
+    }
+
+    @if (confirming()) {
+      <p class="alert alert-warning mt-3 mb-0" role="alert">Lo recibirán todos los clientes y no se puede deshacer. ¿Lo enviamos?</p>
+    }
+    @if (error()) {
+      <p class="text-danger mt-3 mb-0" role="alert">{{ error() }}</p>
+    }
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" (click)="modal.dismiss()" [disabled]="sending()">Cancelar</button>
+    <button type="submit" class="btn btn-primary" [disabled]="sending()">
+      {{ sending() ? 'Enviando…' : confirming() ? 'Sí, enviar a todos' : 'Enviar aviso' }}
+    </button>
+  </div>
+</form>

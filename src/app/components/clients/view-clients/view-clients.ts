@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { ChangeDetectorRef } from '@angular/core';
 import { SpkEmployeeCard } from '../../../@spk/reusable-widgets/spk-employee-card/spk-employee-card';
 import { SpkEmployeeCardSkeleton } from '../../../@spk/reusable-widgets/spk-employee-card-skeleton/spk-employee-card-skeleton';
@@ -10,6 +10,9 @@ import {
 } from '../../../shared/services/clients-service.service';
 import { Subject, takeUntil } from 'rxjs';
 import { FormsModule } from '@angular/forms';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { ToastrService } from 'ngx-toastr';
+import { NotifyDialog, NotifyResult } from '../../../shared/components/notify-dialog/notify-dialog';
 import { Router } from '@angular/router';
 
 import { BACKEND_URL } from '../../../shared/api-url';
@@ -33,6 +36,9 @@ interface WidgetData {
   styleUrl: './view-clients.scss',
 })
 export class ViewClients implements OnInit, OnDestroy {
+  private modal = inject(NgbModal);
+  private toastr = inject(ToastrService);
+
   isLoading = true;
   isLoadingStats = true;
   clientsData: any[] = [];
@@ -72,6 +78,14 @@ export class ViewClients implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private router: Router
   ) {}
+
+  /** Escribe un aviso que aparece en la campanita de todos los clientes. */
+  notifyAll(): void {
+    this.modal.open(NotifyDialog, { centered: true, backdrop: 'static' }).result.then(
+      (res: NotifyResult) => this.toastr.success(`Enviamos el aviso a ${res.total} ${res.total === 1 ? 'cliente' : 'clientes'}.`),
+      () => {}
+    );
+  }
 
   ngOnInit(): void {
     this.loadStatistics();

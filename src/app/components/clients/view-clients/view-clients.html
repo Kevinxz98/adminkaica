@@ -50,6 +50,11 @@
           <span class="ms-1">{{ isRefreshing ? 'Actualizando...' : 'Actualizar' }}</span>
         </button>
         
+        <button type="button" class="btn btn-sm btn-primary me-2 mb-2" (click)="notifyAll()">
+          <i class="ri-megaphone-line" aria-hidden="true"></i>
+          <span class="ms-1">Aviso a todos</span>
+        </button>
+
         <div class="filter-container">
           <!-- Búsqueda instantánea -->
           <div class="input-group search-group">

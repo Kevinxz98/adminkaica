@@ -24,6 +24,7 @@ import { AuthenticationLayout } from './layouts/authentication-layout/authentica
 import { FullscreenDirective } from './directives/fullscreen.directive';
 import { VerifyEmailBanner } from './components/verify-email-banner/verify-email-banner';
 import { ImpersonationBanner } from './components/impersonation-banner/impersonation-banner';
+import { NotificationBell } from './components/notification-bell/notification-bell';
 import { MaterialModuleModule } from "../materialModule/material-module/material-module.module";
 
 @NgModule({
@@ -52,7 +53,8 @@ import { MaterialModuleModule } from "../materialModule/material-module/material
     ColorPickerDirective,
     MaterialModuleModule,
     VerifyEmailBanner,
-    ImpersonationBanner
+    ImpersonationBanner,
+    NotificationBell
 ],
     exports: [
         CommonModule,

@@ -1,0 +1,56 @@
+<div ngbDropdown #menu="ngbDropdown" autoClose="outside" placement="bottom-end" display="static" class="dropdown h-100" (openChange)="$event && refresh()">
+  <button ngbDropdownToggle type="button" class="header-link dropdown-toggle bell" [attr.aria-label]="label()">
+    <i class="ri-notification-3-line fs-20" aria-hidden="true"></i>
+    @if (unread()) {
+      <span class="bell-count" aria-hidden="true">{{ badge() }}</span>
+    }
+  </button>
+
+  <div ngbDropdownMenu class="main-header-dropdown dropdown-menu dropdown-menu-end bell-menu">
+    <div class="d-flex align-items-center justify-content-between gap-2 p-3 border-bottom">
+      <p class="mb-0 fs-16 fw-semibold">Notificaciones</p>
+      @if (unread() && !readOnly) {
+        <button type="button" class="btn btn-sm btn-link p-0" (click)="readAll()">Marcar todas como leídas</button>
+      }
+    </div>
+
+    <div class="bell-list">
+      @for (n of items(); track n.id) {
+        <button type="button" class="bell-item" [class.unread]="!n.read_at" (click)="open(n, menu)">
+          <span class="avatar avatar-sm avatar-rounded flex-shrink-0 bg-{{ look(n.type).color }}-transparent">
+            <i class="{{ look(n.type).icon }} fs-16" aria-hidden="true"></i>
+          </span>
+          <span class="flex-fill min-w-0">
+            <span class="d-block bell-title">{{ n.title }}</span>
+            <span class="d-block text-muted fs-12 bell-body">{{ n.body }}</span>
+            <span class="d-block text-muted fs-11 mt-1">{{ timeAgo(n.created_at) }}</span>
+          </span>
+          @if (!n.read_at) {
+            <span class="bell-dot" role="img" aria-label="Sin leer"></span>
+          }
+        </button>
+      } @empty {
+        <div class="p-4 text-center text-muted">
+          @switch (state()) {
+            @case ('loading') {
+              <span class="spinner-border spinner-border-sm" role="status" aria-label="Cargando"></span>
+            }
+            @case ('error') {
+              <p class="mb-2">No pudimos cargar tus notificaciones.</p>
+              <button type="button" class="btn btn-sm btn-light" (click)="refresh()">Reintentar</button>
+            }
+            @default {
+              <i class="ri-notification-off-line fs-24 d-block mb-1" aria-hidden="true"></i>
+              No tienes notificaciones
+            }
+          }
+        </div>
+      }
+      @if (hasMore() && items().length) {
+        <button type="button" class="btn btn-link w-100 py-2" (click)="loadMore()" [disabled]="loadingMore()">
+          {{ loadingMore() ? 'Cargando…' : 'Ver más' }}
+        </button>
+      }
+    </div>
+  </div>
+</div>

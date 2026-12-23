@@ -1,0 +1,96 @@
+.bell {
+  position: relative;
+  border: 0;
+  background: none;
+
+  &::after {
+    display: none;
+  }
+}
+
+.bell-count {
+  position: absolute;
+  top: 0.55rem;
+  right: 0;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+.bell-menu {
+  // Justo debajo del encabezado, sin tapar la campanita.
+  inset: 100% 0 auto auto !important;
+  width: 22rem;
+  max-width: calc(100vw - 1rem);
+}
+
+.bell-list {
+  max-height: min(26rem, 65vh);
+  overflow-y: auto;
+}
+
+.bell-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--default-border);
+  background: none;
+  color: var(--default-text-color);
+  text-align: start;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(var(--primary-rgb), 0.08);
+  }
+
+  &.unread {
+    background: rgba(var(--primary-rgb), 0.05);
+
+    .bell-title {
+      font-weight: 600;
+    }
+  }
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.bell-title,
+.bell-body {
+  overflow-wrap: anywhere;
+}
+
+.bell-body {
+  white-space: pre-line;
+}
+
+.bell-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.4rem;
+  border-radius: 50%;
+  background: rgb(var(--primary-rgb));
+}
+
+// En el celular la lista ocupa el ancho de la pantalla en vez de salirse por un lado.
+@media (max-width: 575.98px) {
+  .bell-menu {
+    position: fixed !important;
+    inset: 4rem 0.5rem auto 0.5rem !important;
+    width: auto;
+    max-width: none;
+    transform: none !important;
+  }
+}

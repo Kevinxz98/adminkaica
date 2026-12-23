@@ -9,10 +9,12 @@ import { ToastrService } from 'ngx-toastr';
 import Swal from 'sweetalert2';
 import { resendError } from '../../../shared/resend-error';
 import { Auth } from '../../../shared/services/auth.service';
+import { NotifyTarget } from '../../../shared/components/notify-dialog/notify-dialog';
+import { ClientNotifications } from '../client-notifications/client-notifications';
 
 @Component({
   selector: 'app-view-single-client',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, ClientNotifications],
   templateUrl: './view-single-client.html',
   styleUrl: './view-single-client.scss',
 })
@@ -102,6 +104,10 @@ export class ViewSingleClient implements OnInit, OnDestroy {
       return `https://backend.kaica.co/storage/${img}`;
     }
     return './assets/images/media/icons/user-icon.png';
+  }
+
+  notifyTarget(user: UserDetails): NotifyTarget {
+    return { id: user.id, name: user.name, email: user.email, acceptsEmail: user.profile?.email_notifications ?? true };
   }
 
   get isAdminAccount(): boolean {

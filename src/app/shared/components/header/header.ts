@@ -40,7 +40,6 @@ interface Item {
 })
 export class Header implements OnInit {
   cartItemCount: number = 5;
-  notificationCount: number = 1;
   public isCollapsed = true;
   collapse: any;
   closeResult = '';
@@ -348,17 +347,6 @@ export class Header implements OnInit {
     }
   }
   isCartEmpty: boolean = false;
-  isNotifyEmpty: boolean = false;
-
-  removeNotify(rowId: string) {
-    const rowElement = document.getElementById(rowId);
-    if (rowElement) {
-      rowElement.remove();
-    }
-    this.notificationCount--;
-    this.isNotifyEmpty = this.notificationCount === 0;
-    console.log(this.notificationCount);
-  }
 
   // Search
   public menuItems!: Menu[];

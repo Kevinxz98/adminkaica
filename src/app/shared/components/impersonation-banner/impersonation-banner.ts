@@ -9,7 +9,7 @@ import { Auth } from '../../services/auth.service';
   template: `
     @if (active) {
       <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2 mt-3 mb-0 border-danger" role="alert"
-        style="position: sticky; top: 4.5rem; z-index: 100">
+        style="position: sticky; top: 4.5rem; z-index: 99">
         <i class="ri-spy-line fs-20" aria-hidden="true"></i>
         <span class="flex-fill" style="min-width: 12rem; overflow-wrap: anywhere; color: var(--default-text-color)">
           Estás viendo el panel como <strong>{{ name() || 'el cliente' }}</strong>{{ email() ? ' (' + email() + ')' : '' }}.

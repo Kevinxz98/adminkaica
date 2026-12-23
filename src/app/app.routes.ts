@@ -32,6 +32,12 @@ export const routes: Routes = [
     loadComponent: () => import('../app/authentication/reset-password/reset-password').then((m) => m.ResetPassword),
   },
   {
+    // Regreso desde Google o GitHub.
+    path: 'auth/callback/:provider',
+    loadComponent: () =>
+      import('../app/authentication/social-callback/social-callback').then((m) => m.SocialCallback),
+  },
+  {
     // Enlace del correo de confirmación: con o sin sesión.
     path: 'auth/verify-email',
     loadComponent: () => import('../app/authentication/verify-email/verify-email').then((m) => m.VerifyEmail),

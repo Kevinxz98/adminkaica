@@ -28,6 +28,7 @@ import { FirebaseService } from '../../shared/services/firebase.service';
 import { SharedModule } from '../../shared/shared.module';
 import { AuthService } from '../../shared/services/auth_old.service';
 import { Auth } from '../../shared/services/auth.service';
+import { SocialLogin } from '../../shared/components/social-login/social-login';
 
 @Component({
   selector: 'app-login-page',
@@ -43,6 +44,7 @@ import { Auth } from '../../shared/services/auth.service';
     AngularFireDatabaseModule,
     AngularFirestoreModule,
     ToastrModule,
+    SocialLogin,
   ],
   providers: [
     FirebaseService,

@@ -90,6 +90,13 @@ export class Auth {
       .pipe(tap((response) => this.handleAuthResponse(response)));
   }
 
+  /** Cambia el código de Google o GitHub por una sesión de Kaica; crea la cuenta si no existe. */
+  socialLogin(provider: string, code: string, code_verifier: string): Observable<AuthResponse & { created: boolean; password_cleared: boolean }> {
+    return this.http
+      .post<AuthResponse & { created: boolean; password_cleared: boolean }>(`${this.apiUrl}/social/${provider}`, { code, code_verifier })
+      .pipe(tap((response) => this.handleAuthResponse(response)));
+  }
+
   login(data: LoginData): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${this.apiUrl}/login`, data)

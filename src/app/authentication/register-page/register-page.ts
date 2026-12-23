@@ -9,6 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Auth } from '../../shared/services/auth.service';
+import { SocialLogin } from '../../shared/components/social-login/social-login';
 import { Router } from '@angular/router';
 import { ToastrModule, ToastrService } from 'ngx-toastr';
 
@@ -20,6 +21,7 @@ import { ToastrModule, ToastrService } from 'ngx-toastr';
     FormsModule,
     ReactiveFormsModule,
     ToastrModule,
+    SocialLogin,
   ],
     providers: [
       { provide: ToastrService, useClass: ToastrService },

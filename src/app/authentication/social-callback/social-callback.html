@@ -1,0 +1,51 @@
+<div class="authentication-basic-background">
+  <img src="./assets/images/media/backgrounds/9.png" alt="" />
+</div>
+<div class="container">
+  <div class="row justify-content-center align-items-center authentication authentication-basic h-100">
+    <div class="col-xxl-4 col-xl-5 col-lg-6 col-md-8 col-12">
+      <div class="card custom-card border-0 my-4">
+        <div class="card-body p-4 p-sm-5 text-center" aria-live="polite">
+          <div class="mb-4 d-flex justify-content-center">
+            <img src="./assets/images/logos/kaica.png" alt="Kaica" class="desktop-dark" />
+          </div>
+
+          @switch (state()) {
+            @case ('loading') {
+              <span class="spinner-border text-primary mb-3" aria-hidden="true"></span>
+              <h4 class="fw-semibold mb-0">Entrando con {{ name }}…</h4>
+            }
+            @case ('cleared') {
+              <i class="ri-shield-check-line text-success d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">Ya entraste a tu cuenta</h4>
+              <p class="text-muted mb-4">
+                Ya había una cuenta con tu correo, pero nadie lo había confirmado. Por seguridad anulamos su contraseña y
+                cerramos sus sesiones. Puedes seguir entrando con {{ name }} o crear otra contraseña con "¿Olvidaste tu contraseña?".
+              </p>
+              <a routerLink="/dashboards" class="btn btn-primary w-100">Ir al panel</a>
+            }
+            @case ('cancelled') {
+              <i class="ri-arrow-go-back-line text-muted d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">No entraste con {{ name }}</h4>
+              <p class="text-muted mb-4">Cancelaste el acceso. Puedes intentarlo otra vez o usar tu correo y contraseña.</p>
+              <a routerLink="/auth/login" class="btn btn-primary w-100">Volver a iniciar sesión</a>
+            }
+            @case ('email') {
+              <i class="ri-mail-close-line text-warning d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">No pudimos usar tu correo de {{ name }}</h4>
+              <p class="text-muted mb-4">Verifica tu correo principal en {{ name }} e inténtalo de nuevo, o regístrate con correo y contraseña.</p>
+              <a routerLink="/auth/register" class="btn btn-primary w-100 mb-2">Registrarme con correo</a>
+              <a routerLink="/auth/login" class="btn btn-light w-100">Volver a iniciar sesión</a>
+            }
+            @case ('error') {
+              <i class="ri-error-warning-line text-danger d-block mb-2" style="font-size: 3rem"></i>
+              <h4 class="fw-semibold mb-1">No pudimos entrar con {{ name }}</h4>
+              <p class="text-muted mb-4">{{ message() }}</p>
+              <a routerLink="/auth/login" class="btn btn-primary w-100">Volver a iniciar sesión</a>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

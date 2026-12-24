@@ -1,6 +1,6 @@
 <div ngbDropdown #menu="ngbDropdown" autoClose="outside" placement="bottom-end" display="static" class="dropdown h-100" (openChange)="$event && refresh()">
   <button ngbDropdownToggle type="button" class="header-link dropdown-toggle bell" [attr.aria-label]="label()">
-    <i class="ri-notification-3-line fs-20" aria-hidden="true"></i>
+    <i class="ri-notification-3-line" aria-hidden="true"></i>
     @if (unread()) {
       <span class="bell-count" aria-hidden="true">{{ badge() }}</span>
     }

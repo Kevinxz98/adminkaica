@@ -1,431 +1,269 @@
-<div class="row">
-  <div class="col-12">
-    <div class="card">
-      <!-- Header -->
-      <div class="card-header">
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <button class="btn btn-sm btn-outline-secondary me-2 mb-1" (click)="goBack()">
-              <i class="ti ti-arrow-left"></i> Volver
-            </button>
-            <h3 class="card-title mb-0">Detalles del Usuario</h3>
+<app-breadcrumb title="Clientes" [subtitle]="false" active_item="Ficha del cliente"></app-breadcrumb>
+
+@if (isLoading) {
+  <div class="vc-hero" aria-busy="true" aria-label="Cargando el cliente">
+    <span class="sk sk-avatar"></span>
+    <div class="vc-hero-info">
+      <span class="sk sk-title"></span>
+      <span class="sk sk-line"></span>
+    </div>
+  </div>
+  <div class="row g-4">
+    <div class="col-xl-8"><div class="sk sk-card"></div></div>
+    <div class="col-xl-4"><div class="sk sk-card"></div></div>
+  </div>
+} @else if (error || !user) {
+  <div class="card custom-card">
+    <div class="card-body vc-empty">
+      <span class="vc-empty-icon is-danger"><i class="ri-error-warning-line"></i></span>
+      <h6 class="fw-semibold mb-1">No pudimos mostrar este cliente</h6>
+      <p class="text-muted fs-13 mb-3">Puede que ya no exista o que haya fallado la conexión.</p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <button type="button" class="btn btn-sm btn-light" (click)="goBack()">Ver todos los clientes</button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="loadUser()"><i class="ri-refresh-line me-1"></i>Reintentar</button>
+      </div>
+    </div>
+  </div>
+} @else {
+  <!-- ================= Encabezado ================= -->
+  <section class="vc-hero">
+    <span class="vc-avatar">
+      @if (avatarUrl(user); as src) {
+        <img [src]="src" alt="" (error)="onImageError(src)" />
+      } @else {
+        {{ initial(user.name) }}
+      }
+    </span>
+
+    <div class="vc-hero-info">
+      <h1 class="vc-name">{{ user.name }}</h1>
+      <p class="vc-email">{{ user.email }}</p>
+      <div class="vc-chips">
+        <span class="vc-chip" [class.is-primary]="isAdminAccount">
+          <i [class]="isAdminAccount ? 'ri-shield-user-line' : 'ri-user-line'"></i>{{ getRoleDisplayName(user.roles) }}
+        </span>
+        <span class="vc-chip" [class.is-success]="user.email_verified_at" [class.is-danger]="!user.email_verified_at">
+          <i [class]="user.email_verified_at ? 'ri-mail-check-line' : 'ri-mail-close-line'"></i>{{ user.email_verified_at ? 'Correo verificado' : 'Correo sin verificar' }}
+        </span>
+      </div>
+    </div>
+
+    <div class="vc-hero-actions">
+      <button type="button" class="btn btn-light" (click)="goBack()"><i class="ri-arrow-left-line me-1"></i>Clientes</button>
+      <button type="button" class="btn btn-primary" (click)="editUser()"><i class="ri-edit-2-line me-1"></i>Editar cliente</button>
+    </div>
+  </section>
+
+  <!-- ================= Resumen ================= -->
+  <div class="vc-stats">
+    <div class="vc-stat" style="--tone: var(--primary-rgb)">
+      <span class="vc-stat-icon"><i class="ri-robot-2-line"></i></span>
+      <span class="min-w-0">
+        <span class="vc-stat-label">Agentes activos</span>
+        <span class="vc-stat-value">{{ activeAgents }}<small> de {{ user.chatbots?.length || 0 }}</small></span>
+      </span>
+    </div>
+    <div class="vc-stat" style="--tone: var(--success-rgb)">
+      <span class="vc-stat-icon"><i class="ri-calendar-check-line"></i></span>
+      <span class="min-w-0">
+        <span class="vc-stat-label">Cliente desde</span>
+        <span class="vc-stat-value">{{ user.created_at | date: 'dd/MM/yyyy' }}</span>
+      </span>
+    </div>
+    <div class="vc-stat" style="--tone: var(--warning-rgb)">
+      <span class="vc-stat-icon"><i class="ri-history-line"></i></span>
+      <span class="min-w-0">
+        <span class="vc-stat-label">Última actualización</span>
+        <span class="vc-stat-value">{{ user.updated_at | date: 'dd/MM/yyyy' }}<small> {{ user.updated_at | date: 'HH:mm' }}</small></span>
+      </span>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-xl-8 vc-col">
+      <!-- ================= Agentes ================= -->
+      <section>
+        <h2 class="vc-section-title">Agentes <span>{{ user.chatbots?.length || 0 }}</span></h2>
+
+        @if (!user.chatbots?.length) {
+          <div class="card custom-card mb-0">
+            <div class="card-body vc-empty">
+              <span class="vc-empty-icon"><i class="ri-robot-2-line"></i></span>
+              <h6 class="fw-semibold mb-1">Sin agentes</h6>
+              <p class="text-muted fs-13 mb-0">Este cliente todavía no ha contratado ningún agente.</p>
+            </div>
           </div>
-          <div class="hstack gap-2">
-            <button class="btn btn-sm btn-outline-primary" (click)="editUser()" [disabled]="!user">
-              <i class="ti ti-edit"></i> Editar
+        } @else {
+          <div class="vc-agents">
+            @for (a of user.chatbots; track a.id) {
+              <article class="card custom-card vc-agent" [class.is-deleted]="a.eliminado" [class.is-busy]="busyAgent === a.public_key"
+                [class.is-open]="openMenu === a.public_key" [style.--agent]="a.color || 'var(--primary-color)'">
+                <div class="card-body">
+                  <div class="vc-agent-top">
+                    <span class="vc-agent-avatar" [style.background]="agentAvatar(a) ? null : a.color || '#6c757d'" [style.color]="textColor(a.color)">
+                      @if (agentAvatar(a); as src) {
+                        <img [src]="src" alt="" (error)="onImageError(src)" />
+                      } @else {
+                        {{ initial(a.nombre) }}
+                      }
+                    </span>
+                    <div class="min-w-0 flex-fill">
+                      <h3 class="vc-agent-name" [title]="a.nombre">{{ a.nombre }}</h3>
+                      <div class="vc-agent-company">{{ a.nombreEmpresa || 'Sin empresa' }}</div>
+                    </div>
+                    @if (!a.eliminado) {
+                      <div class="vc-menu">
+                        <button type="button" class="btn btn-icon btn-sm btn-light" (click)="toggleMenu(a.public_key, $event)"
+                          [attr.aria-expanded]="openMenu === a.public_key" [attr.aria-label]="'Más opciones de ' + a.nombre">
+                          <i class="ri-more-2-fill"></i>
+                        </button>
+                        @if (openMenu === a.public_key) {
+                          <div class="vc-menu-list">
+                            <a [routerLink]="['/clients/agents/edit', a.public_key]"><i class="ri-settings-3-line"></i>Editar configuración</a>
+                            <button type="button" (click)="toggleChatbotStatus(a)" [disabled]="busyAgent !== null">
+                              <i [class]="a.Status === 'Activo' ? 'ri-pause-circle-line' : 'ri-play-circle-line'"></i>{{ a.Status === 'Activo' ? 'Desactivar' : 'Activar' }}
+                            </button>
+                            <hr />
+                            <button type="button" class="text-danger" (click)="deleteChatbot(a)" [disabled]="busyAgent !== null">
+                              <i class="ri-delete-bin-line"></i>Eliminar
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <span class="vc-status" [class]="statusTone(a)"><span class="dot"></span>{{ getChatbotStatusText(a) }}</span>
+
+                  <dl class="vc-meta">
+                    <div>
+                      <dt>Objetivo</dt>
+                      <dd>{{ a.objetivoPrincipal || 'Sin definir' }}</dd>
+                    </div>
+                    <div>
+                      <dt>Creado</dt>
+                      <dd>{{ a.created_at | date: 'dd/MM/yyyy' }}</dd>
+                    </div>
+                    <div>
+                      <dt>ID público</dt>
+                      <dd class="vc-key">{{ a.public_key }}</dd>
+                    </div>
+                  </dl>
+
+                  <div class="vc-agent-actions">
+                    @if (a.eliminado) {
+                      <button type="button" class="btn btn-success-light flex-fill" (click)="restoreChatbot(a)" [disabled]="busyAgent !== null">
+                        <i class="ri-arrow-go-back-line me-1"></i>Restaurar
+                      </button>
+                    } @else {
+                      <a class="btn btn-primary flex-fill" [routerLink]="['/clients/agents/view-agent', a.public_key, 'statistics']">
+                        <i class="ri-bar-chart-box-line me-1"></i>Estadísticas
+                      </a>
+                      <a class="btn btn-primary-light" [routerLink]="['/clients/agents/test', a.public_key]"><i class="ri-chat-3-line me-1"></i>Probar</a>
+                    }
+                  </div>
+                </div>
+                @if (busyAgent === a.public_key) {
+                  <div class="vc-busy"><span class="spinner-border spinner-border-sm text-primary" role="status" aria-label="Guardando"></span></div>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- ================= Información ================= -->
+      <div class="card custom-card mb-0">
+        <div class="card-header"><div class="card-title">Información</div></div>
+        <div class="card-body">
+          @if (user.profile?.bio) {
+            <div class="vc-bio">{{ user.profile?.bio }}</div>
+          }
+          <dl class="vc-info">
+            <div>
+              <dt><i class="ri-phone-line"></i>Teléfono</dt>
+              <dd>@if (user.profile?.phone_number) { {{ user.profile?.phone_number }} } @else { <span class="vc-missing">Sin agregar</span> }</dd>
+            </div>
+            <div>
+              <dt><i class="ri-cake-2-line"></i>Edad</dt>
+              <dd>@if (user.profile?.age) { {{ user.profile?.age }} años } @else { <span class="vc-missing">Sin agregar</span> }</dd>
+            </div>
+            <div>
+              <dt><i class="ri-translate-2"></i>Idioma</dt>
+              <dd>@if (user.profile?.language) { {{ languageLabel(user.profile!.language) }} } @else { <span class="vc-missing">Sin agregar</span> }</dd>
+            </div>
+            <div>
+              <dt><i class="ri-time-zone-line"></i>Zona horaria</dt>
+              <dd>@if (user.profile?.timezone) { {{ timezoneLabel(user.profile!.timezone) }} } @else { <span class="vc-missing">Sin agregar</span> }</dd>
+            </div>
+            @if (user.profile) {
+              <div>
+                <dt><i class="ri-mail-settings-line"></i>Avisos por correo</dt>
+                <dd>{{ user.profile.email_notifications ? 'Activados' : 'Desactivados' }}</dd>
+              </div>
+              <div>
+                <dt><i class="ri-shield-keyhole-line"></i>Verificación en dos pasos</dt>
+                <dd>{{ user.profile.is_two_factor_enabled ? 'Activada' : 'Desactivada' }}</dd>
+              </div>
+            }
+          </dl>
+          @if (user.permissions && user.permissions.length) {
+            <h3 class="vc-sub">Permisos</h3>
+            <div class="vc-chips">
+              @for (permission of user.permissions; track permission.id) {
+                <span class="vc-chip">{{ permission.name }}</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-4 vc-col">
+      <!-- ================= Acciones de la cuenta ================= -->
+      <div class="card custom-card mb-0">
+        <div class="card-header"><div class="card-title">Acciones de la cuenta</div></div>
+        <div class="card-body p-0">
+          <div class="vc-actions">
+            <button type="button" style="--tone: var(--primary-rgb)" (click)="impersonateUser()" [disabled]="isAdminAccount || impersonating">
+              <span class="vc-action-icon"><i class="ri-user-shared-line"></i></span>
+              <span class="vc-action-text">
+                <strong>{{ impersonating ? 'Entrando…' : 'Suplantar usuario' }}</strong>
+                <small>{{ isAdminAccount ? 'No se puede suplantar a un administrador.' : 'Entra a su panel durante 60 minutos.' }}</small>
+              </span>
+              <i class="ri-arrow-right-s-line"></i>
             </button>
-            <button class="btn btn-sm btn-outline-danger" (click)="deleteUser()" [disabled]="!user || isAdminAccount"
-              [title]="isAdminAccount ? 'No se puede eliminar a un administrador' : ''">
-              <i class="ti ti-trash"></i> Eliminar
+            <button type="button" style="--tone: var(--warning-rgb)" (click)="resetPassword()" [disabled]="sendingReset">
+              <span class="vc-action-icon"><i class="ri-key-2-line"></i></span>
+              <span class="vc-action-text">
+                <strong>{{ sendingReset ? 'Enviando…' : 'Resetear contraseña' }}</strong>
+                <small>Le envía un enlace para crear una nueva.</small>
+              </span>
+              <i class="ri-arrow-right-s-line"></i>
+            </button>
+            @if (!user.email_verified_at) {
+              <button type="button" style="--tone: var(--success-rgb)" (click)="sendVerificationEmail()" [disabled]="sendingVerification">
+                <span class="vc-action-icon"><i class="ri-mail-send-line"></i></span>
+                <span class="vc-action-text">
+                  <strong>{{ sendingVerification ? 'Enviando…' : 'Reenviar verificación' }}</strong>
+                  <small>Le envía otra vez el enlace para confirmar su correo.</small>
+                </span>
+                <i class="ri-arrow-right-s-line"></i>
+              </button>
+            }
+            <button type="button" class="is-danger" style="--tone: var(--danger-rgb)" (click)="deleteUser()" [disabled]="isAdminAccount">
+              <span class="vc-action-icon"><i class="ri-delete-bin-line"></i></span>
+              <span class="vc-action-text">
+                <strong>Eliminar cliente</strong>
+                <small>{{ isAdminAccount ? 'No se puede eliminar a un administrador.' : 'Borra su cuenta, agentes y conversaciones.' }}</small>
+              </span>
+              <i class="ri-arrow-right-s-line"></i>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Loading -->
-      @if (isLoading) {
-        <div class="card-body text-center py-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Cargando...</span>
-          </div>
-          <p class="mt-3 text-muted">Cargando información del usuario...</p>
-        </div>
-      }
-
-      <!-- Error -->
-      @if (error) {
-        <div class="card-body text-center py-5">
-          <div class="alert alert-danger">
-            <i class="ti ti-alert-circle fs-24"></i>
-            <h4 class="alert-heading mt-2">Usuario no encontrado</h4>
-            <p>{{ error }}</p>
-            <button class="btn btn-primary" (click)="goBack()">
-              <i class="ti ti-arrow-left"></i> Volver a la lista
-            </button>
-          </div>
-        </div>
-      }
-
-      <!-- Contenido -->
-      @if (!isLoading && !error && user) {
-        <div class="card-body">
-          <div class="row">
-            <!-- Columna izquierda - Información principal -->
-            <div class="col-lg-8">
-              <!-- Perfil -->
-              <div class="card mb-3">
-                <div class="card-body">
-                  <div class="d-flex align-items-center mb-4">
-                    <div class="me-3">
-                      <img 
-                        [src]="getAvatarUrl(user)" 
-                        [alt]="user.name"
-                        class="avatar avatar-xxl rounded-circle"
-                        onerror="this.src='./assets/images/faces/1.jpg'"
-                      />
-                    </div>
-                    <div>
-                      <h4 class="mb-1">{{ user.name }}</h4>
-                      <p class="text-muted mb-2">
-                        <i class="ti ti-mail me-1"></i>{{ user.email }}
-                      </p>
-                      <span [class]="'badge ' + getRoleBadgeClass(user.roles)">
-                        {{ getRoleDisplayName(user.roles) }}
-                      </span>
-                      @if (user.email_verified_at) {
-                        <span class="badge bg-success-transparent ms-2">
-                          <i class="ti ti-check me-1"></i>Verificado
-                        </span>
-                      } @else {
-                        <span class="badge bg-danger-transparent ms-2">
-                          <i class="ti ti-x me-1"></i>No verificado
-                        </span>
-                      }
-                    </div>
-                  </div>
-
-                  <div class="row">
-                    <div class="col-md-6">
-                      <div class="mb-3">
-                        <label class="form-label text-muted">Teléfono</label>
-                        <p class="mb-0">
-                          <i class="ti ti-phone me-2"></i>
-                          {{ getPhoneNumber(user) }}
-                        </p>
-                      </div>
-                    </div>
-                    <div class="col-md-6">
-                      <div class="mb-3">
-                        <label class="form-label text-muted">Fecha de registro</label>
-                        <p class="mb-0">
-                          <i class="ti ti-calendar me-2"></i>
-                          {{ formatDate(user.created_at) }}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Bio -->
-                  @if (user.profile?.bio) {
-                    <div class="mb-3">
-                      <label class="form-label text-muted">Biografía</label>
-                      <p class="mb-0">{{ user.profile?.bio }}</p>
-                    </div>
-                  }
-
-                  <!-- Permisos -->
-                  @if (user.permissions && user.permissions.length > 0) {
-                    <div class="mb-3">
-                      <label class="form-label text-muted">Permisos</label>
-                      <div class="d-flex flex-wrap gap-1">
-                        @for (permission of user.permissions; track permission.id) {
-                          <span class="badge bg-info-transparent">
-                            {{ permission.name }}
-                          </span>
-                        }
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-
-              <!-- Agentes/Chatbots -->
-              <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                  <h5 class="card-title mb-0">
-                    <i class="ti ti-robot me-2"></i>
-                    Agentes ({{ user.chatbots?.length || 0 }})
-                  </h5>
-                  @if (user.chatbots && user.chatbots.length > 0) {
-                    <button class="btn btn-sm btn-outline-primary" (click)="toggleChatbotView()">
-                      <i class="ti ti-{{ showAsCards ? 'list' : 'grid' }} me-1"></i>
-                      {{ showAsCards ? 'Vista tabla' : 'Vista tarjetas' }}
-                    </button>
-                  }
-                </div>
-                
-                <div class="card-body p-0">
-                  @if (!user.chatbots || user.chatbots.length === 0) {
-                    <div class="text-center p-5">
-                      <div class="mb-3">
-                        <i class="ti ti-robot-off fs-48 text-muted"></i>
-                      </div>
-                      <p class="text-muted mb-0">Este usuario no tiene agentes configurados.</p>
-                    </div>
-                  } @else {
-                    <!-- Vista de tabla (escritorio) -->
-                    @if (!showAsCards) {
-                      <div class="table-responsive d-none d-md-block">
-                        <table class="table table-hover mb-0">
-                          <thead>
-                            <tr>
-                              <th width="50">#</th>
-                              <th>Nombre</th>
-                              <th>Empresa</th>
-                              <th>Objetivo</th>
-                              <th>Estado</th>
-                              <th>Creado</th>
-                              <th width="100">Acciones</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            @for (chatbot of user.chatbots; track chatbot.id; let i = $index) {
-                              <tr>
-                                <td>{{ i + 1 }}</td>
-                                <td>
-                                  <div class="d-flex align-items-center">
-                                    <div class="avatar avatar-sm me-3">
-                                      @if (chatbot.avatar) {
-                                        <img [src]="getChatbotAvatar(chatbot)" [alt]="chatbot.nombre" class="rounded-circle">
-                                      } @else {
-                                        <span class="avatar-initial" [ngStyle]="{
-                                          'background-color': chatbot.color || '#6c757d',
-                                          'color': getContrastColor(chatbot.color || '#6c757d')
-                                        }">
-                                          {{ chatbot.nombre.charAt(0).toUpperCase() }}
-                                        </span>
-                                      }
-                                    </div>
-                                    <div>
-                                      <div class="fw-semibold">{{ chatbot.nombre }}</div>
-                                      <small class="text-muted">{{ chatbot.public_key }}</small>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td>{{ chatbot.nombreEmpresa || 'No especificado' }}</td>
-                                <td>{{ chatbot.objetivoPrincipal || 'No especificado' }}</td>
-                                <td>
-                                  <span [class]="getChatbotStatusClass(chatbot)">
-                                    {{ getChatbotStatusText(chatbot) }}
-                                  </span>
-                                </td>
-                                <td>
-                                  <small class="text-muted">{{ formatDate(chatbot.created_at) }}</small>
-                                </td>
-                                <td>
-                                  <div class="hstack gap-1">
-                                    <button class="btn btn-icon btn-sm btn-outline-primary" title="Ver estadísticas" [disabled]="!!chatbot.eliminado"
-                                      [routerLink]="['/clients/agents/view-agent', chatbot.public_key, 'statistics']">
-                                      <i class="ti ti-chart-bar"></i>
-                                    </button>
-                                    <button class="btn btn-icon btn-sm btn-outline-info" title="Probar agente" [disabled]="!!chatbot.eliminado"
-                                      [routerLink]="['/clients/agents/test', chatbot.public_key]">
-                                      <i class="ti ti-player-play"></i>
-                                    </button>
-                                    <button class="btn btn-icon btn-sm btn-outline-warning" title="Editar agente" [disabled]="!!chatbot.eliminado"
-                                      [routerLink]="['/clients/agents/edit', chatbot.public_key]">
-                                      <i class="ti ti-edit"></i>
-                                    </button>
-                                    <button 
-                                      class="btn btn-icon btn-sm btn-outline-{{ chatbot.Status === 'Activo' ? 'danger' : 'success' }}"
-                                      (click)="toggleChatbotStatus(chatbot)"
-                                      [disabled]="busyAgent !== null || !!chatbot.eliminado"
-                                      [title]="chatbot.Status === 'Activo' ? 'Desactivar' : 'Activar'"
-                                    >
-                                      @if (busyAgent === chatbot.public_key) {
-                                        <span class="spinner-border spinner-border-sm" role="status" aria-label="Guardando"></span>
-                                      } @else {
-                                        <i class="ti ti-power"></i>
-                                      }
-                                    </button>
-                                    @if (chatbot.eliminado) {
-                                      <button class="btn btn-icon btn-sm btn-outline-success" title="Restaurar agente" aria-label="Restaurar agente"
-                                        (click)="restoreChatbot(chatbot)" [disabled]="busyAgent !== null">
-                                        <i class="ti ti-restore"></i>
-                                      </button>
-                                    } @else {
-                                      <button class="btn btn-icon btn-sm btn-outline-danger" title="Eliminar agente" aria-label="Eliminar agente"
-                                        (click)="deleteChatbot(chatbot)" [disabled]="busyAgent !== null">
-                                        <i class="ti ti-trash"></i>
-                                      </button>
-                                    }
-                                  </div>
-                                </td>
-                              </tr>
-                            }
-                          </tbody>
-                        </table>
-                      </div>
-                    }
-
-                    <!-- Vista de tarjetas (móvil y opcional) -->
-                    <div [class.d-md-none]="!showAsCards" [class.d-block]="showAsCards">
-                      <div class="row row-cols-1 row-cols-md-2 g-3 p-3">
-                        @for (chatbot of user.chatbots; track chatbot.id) {
-                          <div class="col">
-                            <div class="agent-card">
-                              <!-- Header -->
-                              <div class="agent-card-header">
-                                <div class="avatar-wrapper">
-                                  @if (chatbot.avatar) {
-                                    <img [src]="getChatbotAvatar(chatbot)" [alt]="chatbot.nombre">
-                                  } @else {
-                                    <span 
-                                      class="avatar-initial"
-                                      [ngStyle]="{
-                                        'background-color': chatbot.color || '#6c757d',
-                                        'color': getContrastColor(chatbot.color || '#6c757d')
-                                      }"
-                                    >
-                                      {{ chatbot.nombre.charAt(0).toUpperCase() }}
-                                    </span>
-                                  }
-                                </div>
-
-                                <div class="agent-info">
-                                  <div class="agent-name">{{ chatbot.nombre }}</div>
-                                  <div class="agent-company">{{ chatbot.nombreEmpresa || 'Sin empresa' }}</div>
-                                </div>
-
-                                <div class="agent-status" [class]="getChatbotStatusClass(chatbot)">
-                                  {{ getChatbotStatusText(chatbot) }}
-                                </div>
-                              </div>
-
-                              <!-- Body -->
-                              <div class="agent-card-body">
-                                <div class="label">Objetivo principal</div>
-                                <div class="value">
-                                  {{ chatbot.objetivoPrincipal || 'No especificado' }}
-                                </div>
-                                <div class="label mt-2">ID Público</div>
-                                <div class="value small">
-                                  <code class="text-muted">{{ chatbot.public_key }}</code>
-                                </div>
-                              </div>
-
-                              <!-- Footer -->
-                              <div class="agent-card-actions">
-                                <button class="btn-edit" title="Editar agente" [disabled]="!!chatbot.eliminado" [routerLink]="['/clients/agents/edit', chatbot.public_key]">
-                                  <i class="ti ti-edit me-1"></i> Editar
-                                </button>
-                                <button class="btn-probar" title="Probar agente" [disabled]="!!chatbot.eliminado" [routerLink]="['/clients/agents/test', chatbot.public_key]">
-                                  <i class="ti ti-player-play me-1"></i> Probar
-                                </button>
-                                <button 
-                                    [routerLink]="['/clients/agents/view-agent', chatbot.public_key, 'statistics']"
-                                    title="Ver estadísticas" [disabled]="!!chatbot.eliminado"
-                                    class="btn-ver"><i class="ti ti-chart-bar me-1"></i> Ver</button>
-                                <button 
-                                  class="btn-toggle"
-                                  [class]="chatbot.Status === 'Activo' ? 'btn-Activo' : 'btn-Inactivo'"
-                                  (click)="toggleChatbotStatus(chatbot)"
-                                      [disabled]="busyAgent !== null || !!chatbot.eliminado"
-                                  [title]="chatbot.Status === 'Activo' ? 'Desactivar' : 'Activar'"
-                                >
-                                  @if (busyAgent === chatbot.public_key) {
-                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-label="Guardando"></span>
-                                  } @else {
-                                    <i class="ti ti-power me-1"></i>
-                                  }
-                                  {{ chatbot.Status === 'Activo' ? 'Desactivar' : 'Activar' }}
-                                </button>
-                                @if (chatbot.eliminado) {
-                                  <button class="btn-restore" title="Restaurar agente" (click)="restoreChatbot(chatbot)" [disabled]="busyAgent !== null">
-                                    <i class="ti ti-restore me-1"></i> Restaurar
-                                  </button>
-                                } @else {
-                                  <button class="btn-delete" title="Eliminar agente" (click)="deleteChatbot(chatbot)" [disabled]="busyAgent !== null">
-                                    <i class="ti ti-trash me-1"></i> Eliminar
-                                  </button>
-                                }
-                              </div>
-                            </div>
-                          </div>
-                        }
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-            </div>
-
-            <!-- Columna derecha - Información adicional -->
-            <div class="col-lg-4">
-              <!-- Estadísticas -->
-              <div class="card mb-3">
-                <div class="card-header">
-                  <h5 class="card-title mb-0">Estadísticas</h5>
-                </div>
-                <div class="card-body">
-                  <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">Agentes activos</span>
-                    <span class="fw-semibold">{{ activeAgents }} de {{ user.chatbots?.length || 0 }}</span>
-                  </div>
-                  <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">Última actualización</span>
-                    <span class="fw-semibold">{{ formatDate(user.updated_at) }}</span>
-                  </div>
-                  <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">Correo</span>
-                    <span class="fw-semibold" [ngClass]="{
-                      'text-success': user.email_verified_at,
-                      'text-danger': !user.email_verified_at
-                    }">
-                      {{ user.email_verified_at ? 'Verificado' : 'Sin verificar' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Configuración de perfil -->
-              @if (user.profile) {
-                <div class="card mb-3">
-                  <div class="card-header">
-                    <h5 class="card-title mb-0">Configuración</h5>
-                  </div>
-                  <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                      <span class="text-muted">Idioma</span>
-                      <span class="fw-semibold">{{ user.profile.language || 'No configurado' }}</span>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                      <span class="text-muted">Zona horaria</span>
-                      <span class="fw-semibold">{{ user.profile.timezone || 'No configurado' }}</span>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                      <span class="text-muted">Notificaciones email</span>
-                      <span class="fw-semibold">
-                        <i class="ti ti-{{ user.profile.email_notifications ? 'check text-success' : 'x text-danger' }}"></i>
-                      </span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                      <span class="text-muted">2FA activado</span>
-                      <span class="fw-semibold">
-                        <i class="ti ti-{{ user.profile.is_two_factor_enabled ? 'check text-success' : 'x text-danger' }}"></i>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              }
-
-              <!-- Acciones rápidas -->
-              <div class="card">
-                <div class="card-header">
-                  <h5 class="card-title mb-0">Acciones rápidas</h5>
-                </div>
-                <div class="card-body">
-                  <div class="vstack gap-2">
-                    <button class="btn btn-outline-primary" (click)="sendVerificationEmail()" [disabled]="user.email_verified_at || sendingVerification">
-                      <i class="ti ti-mail-forward"></i>
-                      {{ user.email_verified_at ? 'Correo verificado' : sendingVerification ? 'Enviando…' : 'Reenviar verificación' }}
-                    </button>
-                    <button class="btn btn-outline-warning" (click)="resetPassword()" [disabled]="sendingReset">
-                      <i class="ti ti-key"></i> {{ sendingReset ? 'Enviando…' : 'Resetear contraseña' }}
-                    </button>
-                    <button class="btn btn-outline-info" (click)="impersonateUser()" [disabled]="isAdminAccount || impersonating"
-                      [title]="isAdminAccount ? 'No se puede suplantar a un administrador' : ''">
-                      <i class="ti ti-user-switch"></i> {{ impersonating ? 'Entrando…' : 'Suplantar usuario' }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <app-client-notifications [client]="notifyTarget(user)"></app-client-notifications>
-            </div>
-          </div>
-        </div>
-      }
+      <app-client-notifications [client]="notifyTarget(user)"></app-client-notifications>
     </div>
   </div>
-</div>
+}

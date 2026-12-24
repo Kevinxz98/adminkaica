@@ -3,6 +3,10 @@
   border: 0;
   background: none;
 
+  > .ri-notification-3-line {
+    font-size: 1.75rem;
+  }
+
   &::after {
     display: none;
   }

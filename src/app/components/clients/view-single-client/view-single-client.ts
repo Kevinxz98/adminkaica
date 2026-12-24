@@ -1,8 +1,8 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, firstValueFrom, takeUntil } from 'rxjs';
 import { Chatbot, ClientsService, User, UserDetails } from '../../../shared/services/clients-service.service';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
@@ -10,11 +10,14 @@ import Swal from 'sweetalert2';
 import { resendError } from '../../../shared/resend-error';
 import { Auth } from '../../../shared/services/auth.service';
 import { NotifyTarget } from '../../../shared/components/notify-dialog/notify-dialog';
+import { BACKEND_URL } from '../../../shared/api-url';
+import { LANGUAGES, LEGACY_LANGUAGES, TIMEZONES } from '../../../shared/profile-options';
+import { SharedModule } from '../../../shared/shared.module';
 import { ClientNotifications } from '../client-notifications/client-notifications';
 
 @Component({
   selector: 'app-view-single-client',
-  imports: [CommonModule, RouterLink, ClientNotifications],
+  imports: [SharedModule, DatePipe, RouterLink, ClientNotifications],
   templateUrl: './view-single-client.html',
   styleUrl: './view-single-client.scss',
 })
@@ -25,13 +28,15 @@ export class ViewSingleClient implements OnInit, OnDestroy {
 
   isLoading = false;
   error: string | null = null;
-  showAsCards = false;
+  /** Clave del agente con el menú de opciones abierto. */
+  openMenu: string | null = null;
+  /** Imágenes que no cargaron: se muestra la inicial. */
+  private brokenImages = new Set<string>();
   /** Clave del agente cuyo estado se está guardando. */
   busyAgent: string | null = null;
   sendingReset = false;
   impersonating = false;
   sendingVerification = false;
-  
 
   constructor(
     private route: ActivatedRoute,
@@ -95,15 +100,46 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     this.router.navigate(['/clients/edit-client', this.userId]);
   }
 
-   getAvatarUrl(user: User): string {
-    if (user.profile?.profile_image) {
-      const img = user.profile.profile_image;
-      if (img.startsWith('http') || img.startsWith('./assets/')) {
-        return img;
-      }
-      return `https://backend.kaica.co/storage/${img}`;
-    }
-    return './assets/images/media/icons/user-icon.png';
+  avatarUrl(user: User): string | null {
+    return this.imageUrl(user.profile?.profile_image);
+  }
+
+  agentAvatar(chatbot: Chatbot): string | null {
+    return this.imageUrl(chatbot.avatar);
+  }
+
+  private imageUrl(path: string | null | undefined): string | null {
+    if (!path) return null;
+    const url = /^(https?:|\.?\/)/.test(path) ? path : `${BACKEND_URL}/storage/${path}`;
+    return this.brokenImages.has(url) ? null : url;
+  }
+
+  onImageError(url: string): void {
+    this.brokenImages.add(url);
+  }
+
+  initial(name: string): string {
+    return (name?.trim().charAt(0) || '?').toUpperCase();
+  }
+
+  languageLabel(code: string): string {
+    const value = LEGACY_LANGUAGES[code.toLowerCase()] ?? code;
+    return LANGUAGES.find((l) => l.value === value)?.label ?? code;
+  }
+
+  timezoneLabel(zone: string): string {
+    return TIMEZONES.flatMap((g) => g.items).find((t) => t.value === zone)?.label ?? zone;
+  }
+
+  toggleMenu(key: string, ev: Event): void {
+    ev.stopPropagation();
+    this.openMenu = this.openMenu === key ? null : key;
+  }
+
+  @HostListener('document:click')
+  @HostListener('document:keydown.escape')
+  closeMenu(): void {
+    this.openMenu = null;
   }
 
   notifyTarget(user: UserDetails): NotifyTarget {
@@ -186,15 +222,6 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     }
   }
 
-  getRoleBadgeClass(roles: any[]): string {
-    if (!roles || roles.length === 0) return 'bg-secondary-transparent';
-    const roleNames = roles.map(r => r.name);
-    if (roleNames.includes('admin')) return 'bg-danger-transparent';
-    if (roleNames.includes('manager')) return 'bg-warning-transparent';
-    if (roleNames.includes('editor')) return 'bg-info-transparent';
-    return 'bg-primary-transparent';
-  }
-
   getRoleDisplayName(roles: any[]): string {
     if (!roles || roles.length === 0) return 'Usuario';
     const roleNames = roles.map(r => r.name);
@@ -204,21 +231,6 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     return 'Usuario';
   }
 
-  getPhoneNumber(user: User): string {
-    return user.profile?.phone_number || 'No registrado';
-  }
-
-  formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-
-  // Métodos de acción (simulados)
   sendVerificationEmail(): void {
     const user = this.user;
     if (!user || user.email_verified_at || this.sendingVerification) return;
@@ -324,42 +336,15 @@ export class ViewSingleClient implements OnInit, OnDestroy {
     });
   }
 
-   toggleChatbotView(): void {
-    this.showAsCards = !this.showAsCards;
+  textColor(hex?: string): string {
+    const h = (hex || '#6c757d').replace('#', '');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.substring(i, i + 2), 16));
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#fff';
   }
 
-  getChatbotAvatar(chatbot: any): string {
-    if (chatbot.avatar) {
-      if (chatbot.avatar.startsWith('http') || chatbot.avatar.startsWith('/')) {
-        return chatbot.avatar;
-      }
-      return `https://backend.kaica.co/storage/${chatbot.avatar}`;
-    }
-    return './assets/images/faces/1.jpg';
-  }
-
-  getContrastColor(hexColor: string): string {
-    // Convierte hex a RGB
-    const r = parseInt(hexColor.substr(1, 2), 16);
-    const g = parseInt(hexColor.substr(3, 2), 16);
-    const b = parseInt(hexColor.substr(5, 2), 16);
-    
-    // Calcula luminosidad
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    
-    // Retorna blanco o negro según contraste
-    return luminance > 0.5 ? '#000000' : '#FFFFFF';
-  }
-  getChatbotStatusClass(chatbot: Chatbot): string {
-    if (chatbot.eliminado) return 'badge bg-secondary-transparent';
-    switch (chatbot.Status) {
-      case 'Activo':
-        return 'badge bg-success-transparent';
-      case 'Borrador':
-        return 'badge bg-warning-transparent';
-      default:
-        return 'badge bg-danger-transparent';
-    }
+  statusTone(chatbot: Chatbot): string {
+    if (chatbot.eliminado) return 'is-gone';
+    return chatbot.Status === 'Activo' ? 'is-active' : chatbot.Status === 'Borrador' ? 'is-draft' : '';
   }
 
   /** Mismos nombres que ve el cliente en "Mis agentes". */

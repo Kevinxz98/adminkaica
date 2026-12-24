@@ -158,7 +158,7 @@
               <div class="col-md-6">
                 <label for="ps-timezone" class="form-label">Zona horaria</label>
                 <select id="ps-timezone" class="form-select" formControlName="timezone">
-                  <option value="">Sin elegir</option>
+                  @if (!form.controls.timezone.value) { <option value="">Sin elegir</option> }
                   @if (extraTimezone(); as extra) {
                     <option [value]="extra">{{ extra }}</option>
                   }

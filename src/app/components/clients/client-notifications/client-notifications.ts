@@ -9,9 +9,9 @@ import { NotificationsService, PanelNotification, timeAgo } from '../../../share
   selector: 'app-client-notifications',
   standalone: true,
   template: `
-    <div class="card mt-3">
-      <div class="card-header d-flex align-items-center justify-content-between gap-2">
-        <h5 class="card-title mb-0">Avisos</h5>
+    <div class="card custom-card mb-0">
+      <div class="card-header justify-content-between gap-2">
+        <div class="card-title">Avisos</div>
         <button type="button" class="btn btn-sm btn-primary text-nowrap" (click)="compose()">
           <i class="ri-send-plane-line" aria-hidden="true"></i> Enviar aviso
         </button>
